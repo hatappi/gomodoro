@@ -733,6 +733,22 @@ func (v *GetCurrentPomodoroResponse) GetCurrentPomodoro() GetCurrentPomodoroCurr
 	return v.CurrentPomodoro
 }
 
+// GetHealthHealthHealthStatus includes the requested fields of the GraphQL type HealthStatus.
+type GetHealthHealthHealthStatus struct {
+	Message string `json:"message"`
+}
+
+// GetMessage returns GetHealthHealthHealthStatus.Message, and is useful for accessing the field via an interface.
+func (v *GetHealthHealthHealthStatus) GetMessage() string { return v.Message }
+
+// GetHealthResponse is returned by GetHealth on success.
+type GetHealthResponse struct {
+	Health GetHealthHealthHealthStatus `json:"health"`
+}
+
+// GetHealth returns GetHealthResponse.Health, and is useful for accessing the field via an interface.
+func (v *GetHealthResponse) GetHealth() GetHealthHealthHealthStatus { return v.Health }
+
 // GetTaskResponse is returned by GetTask on success.
 type GetTaskResponse struct {
 	Task GetTaskTask `json:"task"`
@@ -1697,6 +1713,36 @@ func GetCurrentPomodoro(
 	}
 
 	data_ = &GetCurrentPomodoroResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetHealth.
+const GetHealth_Operation = `
+query GetHealth {
+	health {
+		message
+	}
+}
+`
+
+func GetHealth(
+	ctx_ context.Context,
+	client_ graphql.Client,
+) (data_ *GetHealthResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetHealth",
+		Query:  GetHealth_Operation,
+	}
+
+	data_ = &GetHealthResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

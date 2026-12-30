@@ -2,12 +2,15 @@
 package file
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/gofrs/flock"
 
 	"github.com/hatappi/gomodoro/internal/config"
 	"github.com/hatappi/gomodoro/internal/storage"
@@ -16,6 +19,15 @@ import (
 const (
 	// Default permissions for files.
 	filePermissions = 0o600
+
+	// lockFileName differs from the "gomodoro.lock" used by older versions,
+	// which refuse to start while a file with that name exists.
+	lockFileName = "storage.lock"
+
+	// lockTimeout is how long to wait for another process to release the lock.
+	lockTimeout = 3 * time.Second
+	// lockRetryInterval is how often to retry while waiting for the lock.
+	lockRetryInterval = 10 * time.Millisecond
 )
 
 // FileStorage implements storage.Storage using local JSON files.
@@ -24,9 +36,9 @@ const (
 type FileStorage struct {
 	pomodoroFile string
 	tasksFile    string
-	lockFile     string
-	lockHandle   *os.File // File handle for lock file
-	mu           sync.Mutex
+	// fileLock is held by the OS and released when the process exits, even if it crashes.
+	fileLock *flock.Flock
+	mu       sync.Mutex
 }
 
 // NewFileStorage creates a new file storage instance.
@@ -35,61 +47,20 @@ func NewFileStorage(storageCfg config.StorageConfig) *FileStorage {
 
 	pomodoroFile := filepath.Join(baseDir, "pomodoro.json")
 	tasksFile := filepath.Join(baseDir, "tasks.json")
-	lockFile := filepath.Join(baseDir, "gomodoro.lock")
 
 	return &FileStorage{
 		pomodoroFile: pomodoroFile,
 		tasksFile:    tasksFile,
-		lockFile:     lockFile,
+		fileLock:     flock.New(filepath.Join(baseDir, lockFileName), flock.SetPermissions(filePermissions)),
 	}
 }
 
 func (f *FileStorage) lock() error {
-	if f.lockHandle != nil {
-		return nil
-	}
+	ctx, cancel := context.WithTimeout(context.Background(), lockTimeout)
+	defer cancel()
 
-	lockFile, err := os.OpenFile(f.lockFile, os.O_CREATE|os.O_EXCL|os.O_WRONLY, filePermissions)
-
-	if os.IsExist(err) {
-		return fmt.Errorf("failed to acquire lock, file is locked by another process")
-	}
-
-	if err != nil {
-		return fmt.Errorf("failed to open lock file: %w", err)
-	}
-
-	if _, err = lockFile.WriteString(fmt.Sprintf("%d", os.Getpid())); err != nil {
-		if closeErr := lockFile.Close(); closeErr != nil {
-			err = fmt.Errorf("failed to write to lock file and close: %w, close error: %w", err, closeErr)
-		}
-		_ = os.Remove(f.lockFile)
-		return fmt.Errorf("failed to write to lock file: %w", err)
-	}
-
-	f.lockHandle = lockFile
-	return nil
-}
-
-func (f *FileStorage) unlock() error {
-	if f.lockHandle == nil {
-		return nil
-	}
-
-	err := f.lockHandle.Close()
-
-	if rmErr := os.Remove(f.lockFile); rmErr != nil {
-		if err == nil {
-			err = rmErr
-		} else {
-			err = fmt.Errorf("failed to close lock file: %w, remove error: %w", err, rmErr)
-		}
-	}
-
-	f.lockHandle = nil
-
-	if err != nil {
-		return fmt.Errorf("failed to release lock: %w", err)
+	if _, err := f.fileLock.TryLockContext(ctx, lockRetryInterval); err != nil {
+		return fmt.Errorf("failed to acquire storage lock: %w", err)
 	}
 
 	return nil
@@ -103,7 +74,7 @@ func (f *FileStorage) withFileLock(fn func() error) error {
 		return err
 	}
 	defer func() {
-		_ = f.unlock()
+		_ = f.fileLock.Unlock()
 	}()
 
 	return fn()

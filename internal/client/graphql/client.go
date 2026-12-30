@@ -162,6 +162,15 @@ func (c *ClientWrapper) Unsubscribe(subscriptionID string) error {
 	return nil
 }
 
+// CheckHealth returns an error if the server cannot be reached.
+func (c *ClientWrapper) CheckHealth(ctx context.Context) error {
+	if _, err := gqlgen.GetHealth(ctx, c.queryClient); err != nil {
+		return fmt.Errorf("failed to check server health: %w", err)
+	}
+
+	return nil
+}
+
 // GetAllTasks retrieves all tasks from the server.
 func (c *ClientWrapper) GetAllTasks(ctx context.Context) ([]*core.Task, error) {
 	res, err := gqlgen.GetAllTasks(ctx, c.queryClient)

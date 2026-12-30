@@ -23,7 +23,12 @@ func (r *mutationResolver) CreateTask(ctx context.Context, input model.CreateTas
 
 // UpdateTask is the resolver for the updateTask field.
 func (r *mutationResolver) UpdateTask(ctx context.Context, input model.UpdateTaskInput) (*model.Task, error) {
-	updatedTask, err := r.TaskService.UpdateTask(ctx, input.ID, *input.Title)
+	var title string
+	if input.Title != nil {
+		title = *input.Title
+	}
+
+	updatedTask, err := r.TaskService.UpdateTask(ctx, input.ID, title)
 	if err != nil {
 		return nil, err
 	}

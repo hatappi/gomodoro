@@ -131,8 +131,7 @@ func (r *Runner) Stop(ctx context.Context) error {
 func (r *Runner) EnsureRunning(ctx context.Context) error {
 	gqlClient := graphql.NewClientWrapper(r.config.API)
 
-	_, err := gqlClient.GetCurrentPomodoro(ctx)
-	if err == nil {
+	if err := gqlClient.CheckHealth(ctx); err == nil {
 		return nil
 	}
 

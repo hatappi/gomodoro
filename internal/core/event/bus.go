@@ -8,26 +8,16 @@ type EventInfo interface {
 	GetEventType() EventType
 }
 
-// Handler is a function that handles an event.
-type Handler func(event interface{})
-
 // EventBus is an interface for event publishing and subscription.
 //
 //nolint:revive
 type EventBus interface {
-	// Publish sends an event to all subscribers of that event type
+	// Publish sends an event to all subscribers of that event type.
+	// It never waits for a subscriber to receive the event.
 	Publish(event EventInfo)
 
-	// Subscribe registers a handler for a specific event type
-	Subscribe(eventType EventType, handler Handler) string
-
-	// Unsubscribe removes a handler for a specific event type using the subscription ID
-	Unsubscribe(subscriptionID string)
-
-	// SubscribeMulti registers a handler for multiple event types and returns a slice of subscription IDs
-	SubscribeMulti(eventTypes []EventType, handler Handler) []string
-
-	// SubscribeChannel registers handlers for multiple event types
-	// Returns a channel to receive events and an unsubscribe function
+	// SubscribeChannel subscribes to multiple event types.
+	// It returns a channel that receives events in the order they were published, and an unsubscribe function.
+	// The unsubscribe function closes the channel and is safe to call more than once.
 	SubscribeChannel(eventTypes []EventType) (<-chan interface{}, func())
 }

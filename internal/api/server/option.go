@@ -8,14 +8,17 @@ import (
 	"github.com/hatappi/go-kit/log"
 
 	"github.com/hatappi/gomodoro/internal/pixela"
-	"github.com/hatappi/gomodoro/internal/toggl"
 )
 
 // Option represents a function that configures the server.
 type Option func(*Server)
 
+type timeEntryPoster interface {
+	PostTimeEntry(ctx context.Context, desc string, start time.Time, duration int) error
+}
+
 // WithRecordToggl adds Toggl time tracking functionality.
-func WithRecordToggl(togglClient *toggl.Client) Option {
+func WithRecordToggl(togglClient timeEntryPoster) Option {
 	return func(a *Server) {
 		a.completeFuncs = append(
 			a.completeFuncs,
@@ -24,11 +27,9 @@ func WithRecordToggl(togglClient *toggl.Client) Option {
 					return nil
 				}
 
-				elapsedTimeSec := int(elapsedTime.Seconds())
+				start := time.Now().Add(-elapsedTime)
 
-				s := time.Now().Add(-time.Duration(elapsedTimeSec))
-
-				if err := togglClient.PostTimeEntry(ctx, taskName, s, elapsedTimeSec); err != nil {
+				if err := togglClient.PostTimeEntry(ctx, taskName, start, int(elapsedTime.Seconds())); err != nil {
 					return fmt.Errorf("failed to post time entry to Toggl: %w", err)
 				}
 

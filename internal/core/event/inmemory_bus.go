@@ -2,25 +2,20 @@
 package event
 
 import (
-	"fmt"
+	"slices"
 	"sync"
-)
-
-const (
-	defaultChannelBufferSize = 10
 )
 
 // InMemoryBus implements EventBus interface with in-memory event distribution.
 type InMemoryBus struct {
-	subscribers map[EventType]map[string]Handler
-	mu          sync.RWMutex
-	idCounter   int
+	mu            sync.RWMutex
+	subscriptions map[*subscription]struct{}
 }
 
 // NewInMemoryBus creates and initializes a new InMemoryBus instance.
 func NewInMemoryBus() *InMemoryBus {
 	return &InMemoryBus{
-		subscribers: make(map[EventType]map[string]Handler),
+		subscriptions: make(map[*subscription]struct{}),
 	}
 }
 
@@ -29,70 +24,89 @@ func (b *InMemoryBus) Publish(event EventInfo) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 
-	eventType := event.GetEventType()
-
-	if handlers, exists := b.subscribers[eventType]; exists {
-		for _, handler := range handlers {
-			go handler(event)
+	for sub := range b.subscriptions {
+		if slices.Contains(sub.eventTypes, event.GetEventType()) {
+			sub.enqueue(event)
 		}
 	}
-}
-
-// SubscribeMulti registers a handler for multiple event types and returns subscription IDs.
-func (b *InMemoryBus) SubscribeMulti(eventTypes []EventType, handler Handler) []string {
-	subscriptionIDs := make([]string, 0, len(eventTypes))
-	for _, eventType := range eventTypes {
-		id := b.Subscribe(eventType, handler)
-		subscriptionIDs = append(subscriptionIDs, id)
-	}
-
-	return subscriptionIDs
 }
 
 // SubscribeChannel returns the channel and an unsubscribe function.
 func (b *InMemoryBus) SubscribeChannel(eventTypes []EventType) (<-chan interface{}, func()) {
-	ch := make(chan interface{}, defaultChannelBufferSize)
-	handler := func(e interface{}) {
-		ch <- e
+	sub := &subscription{
+		eventTypes: slices.Clone(eventTypes),
+		wake:       make(chan struct{}, 1),
+		done:       make(chan struct{}),
 	}
 
-	subscriptionIDs := b.SubscribeMulti(eventTypes, handler)
+	b.mu.Lock()
+	b.subscriptions[sub] = struct{}{}
+	b.mu.Unlock()
 
-	unsubscribe := func() {
-		for _, id := range subscriptionIDs {
-			b.Unsubscribe(id)
-		}
-		close(ch)
-	}
+	ch := make(chan interface{})
+	go sub.deliver(ch)
+
+	unsubscribe := sync.OnceFunc(func() {
+		b.mu.Lock()
+		delete(b.subscriptions, sub)
+		b.mu.Unlock()
+
+		close(sub.done)
+	})
 
 	return ch, unsubscribe
 }
 
-// Subscribe registers a handler for a specific event type and returns a subscription ID.
-func (b *InMemoryBus) Subscribe(eventType EventType, handler Handler) string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+// subscription queues events so that a slow subscriber never blocks the publisher.
+type subscription struct {
+	eventTypes []EventType
 
-	if _, exists := b.subscribers[eventType]; !exists {
-		b.subscribers[eventType] = make(map[string]Handler)
-	}
+	mu    sync.Mutex
+	queue []EventInfo
 
-	b.idCounter++
-	id := fmt.Sprintf("%s-%d", eventType, b.idCounter)
-	b.subscribers[eventType][id] = handler
-
-	return id
+	wake chan struct{}
+	done chan struct{}
 }
 
-// Unsubscribe removes a handler for a specific event type using the subscription ID.
-func (b *InMemoryBus) Unsubscribe(subscriptionID string) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+func (s *subscription) enqueue(event EventInfo) {
+	s.mu.Lock()
+	s.queue = append(s.queue, event)
+	s.mu.Unlock()
 
-	for eventType, handlers := range b.subscribers {
-		if _, exists := handlers[subscriptionID]; exists {
-			delete(b.subscribers[eventType], subscriptionID)
+	select {
+	case s.wake <- struct{}{}:
+	default:
+		// The delivery goroutine has already been told to check the queue.
+	}
+}
+
+func (s *subscription) drain() []EventInfo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	events := s.queue
+	s.queue = nil
+
+	return events
+}
+
+// deliver is the only sender on ch, so it can close ch safely.
+func (s *subscription) deliver(ch chan<- interface{}) {
+	defer close(ch)
+
+	for {
+		select {
+		case <-s.done:
 			return
+		case <-s.wake:
+		}
+
+		for _, event := range s.drain() {
+			select {
+			case <-s.done:
+				return
+			case ch <- event:
+			}
 		}
 	}
 }
