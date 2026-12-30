@@ -23,7 +23,8 @@ func newTestServer(t *testing.T) *httptest.Server {
 
 	storage := file.NewFileStorage(config.StorageConfig{Dir: t.TempDir()})
 	bus := event.NewInMemoryBus()
-	s := NewServer(config.APIConfig{}, core.NewPomodoroService(storage, bus), core.NewTaskService(storage, bus), bus)
+	pomodoroService := core.NewPomodoroService(storage, bus, config.DefaultBreakFrequency)
+	s := NewServer(config.APIConfig{}, pomodoroService, core.NewTaskService(storage, bus), bus)
 
 	ts := httptest.NewServer(s.router)
 	t.Cleanup(ts.Close)

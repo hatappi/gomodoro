@@ -4,6 +4,7 @@ package file
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,7 +14,7 @@ import (
 	"github.com/gofrs/flock"
 
 	"github.com/hatappi/gomodoro/internal/config"
-	"github.com/hatappi/gomodoro/internal/storage"
+	"github.com/hatappi/gomodoro/internal/domain"
 )
 
 const (
@@ -81,106 +82,49 @@ func (f *FileStorage) withFileLock(fn func() error) error {
 }
 
 // SavePomodoro persists a pomodoro to the file.
-func (f *FileStorage) SavePomodoro(pomodoro *storage.Pomodoro) error {
+func (f *FileStorage) SavePomodoro(pomodoro *domain.Pomodoro) error {
 	return f.withFileLock(func() error {
-		data, err := json.MarshalIndent(pomodoro, "", "  ")
-		if err != nil {
-			return fmt.Errorf("failed to marshal pomodoro: %w", err)
-		}
-
-		if err := os.WriteFile(f.pomodoroFile, data, filePermissions); err != nil {
-			return fmt.Errorf("failed to write pomodoro file: %w", err)
-		}
-
-		return nil
+		return writeJSON(f.pomodoroFile, pomodoro)
 	})
 }
 
-// GetLatestPomodoro retrieves the latest pomodoro.
-func (f *FileStorage) GetLatestPomodoro() (*storage.Pomodoro, error) {
-	var pomodoro *storage.Pomodoro
+// GetLatestPomodoro retrieves the latest pomodoro. It returns nil if there is none.
+func (f *FileStorage) GetLatestPomodoro() (*domain.Pomodoro, error) {
+	var pomodoro *domain.Pomodoro
 
 	err := f.withFileLock(func() error {
-		if _, err := os.Stat(f.pomodoroFile); os.IsNotExist(err) {
-			return nil
-		}
-
-		data, err := os.ReadFile(f.pomodoroFile)
-		if err != nil {
-			return fmt.Errorf("failed to read pomodoro file: %w", err)
-		}
-
-		if len(data) == 0 {
-			return nil
-		}
-
-		var p storage.Pomodoro
-		if err := json.Unmarshal(data, &p); err != nil {
-			return fmt.Errorf("failed to unmarshal pomodoro: %w", err)
-		}
-
-		pomodoro = &p
-
-		return nil
+		return readJSON(f.pomodoroFile, &pomodoro)
 	})
 
 	return pomodoro, err
 }
 
-// GetActivePomodoro retrieves the current active pomodoro.
-func (f *FileStorage) GetActivePomodoro() (*storage.Pomodoro, error) {
-	var pomodoro *storage.Pomodoro
+// GetActivePomodoro retrieves the current active or paused pomodoro. It returns nil if there is none.
+func (f *FileStorage) GetActivePomodoro() (*domain.Pomodoro, error) {
+	pomodoro, err := f.GetLatestPomodoro()
+	if err != nil || pomodoro == nil || pomodoro.State == domain.PomodoroStateFinished {
+		return nil, err
+	}
 
-	err := f.withFileLock(func() error {
-		if _, err := os.Stat(f.pomodoroFile); os.IsNotExist(err) {
-			return nil
-		}
-
-		data, err := os.ReadFile(f.pomodoroFile)
-		if err != nil {
-			return fmt.Errorf("failed to read pomodoro file: %w", err)
-		}
-
-		if len(data) == 0 {
-			return nil
-		}
-
-		var p storage.Pomodoro
-		if err := json.Unmarshal(data, &p); err != nil {
-			return fmt.Errorf("failed to unmarshal pomodoro: %w", err)
-		}
-
-		if p.State == storage.PomodoroStateActive || p.State == storage.PomodoroStatePaused {
-			pomodoro = &p
-		}
-
-		return nil
-	})
-
-	return pomodoro, err
+	return pomodoro, nil
 }
 
 // UpdatePomodoroState updates the state and remaining time of a pomodoro.
 func (f *FileStorage) UpdatePomodoroState(
 	id string,
-	state storage.PomodoroState,
+	state domain.PomodoroState,
 	remainSec int,
 	elapsedSec int,
-) (*storage.Pomodoro, error) {
-	var pomodoro *storage.Pomodoro
+) (*domain.Pomodoro, error) {
+	var pomodoro *domain.Pomodoro
 
 	err := f.withFileLock(func() error {
-		if _, err := os.Stat(f.pomodoroFile); os.IsNotExist(err) {
+		if err := readJSON(f.pomodoroFile, &pomodoro); err != nil {
+			return err
+		}
+
+		if pomodoro == nil {
 			return fmt.Errorf("no active pomodoro found")
-		}
-
-		data, err := os.ReadFile(f.pomodoroFile)
-		if err != nil {
-			return fmt.Errorf("failed to read pomodoro file: %w", err)
-		}
-
-		if unmarshalErr := json.Unmarshal(data, &pomodoro); unmarshalErr != nil {
-			return fmt.Errorf("failed to unmarshal pomodoro: %w", unmarshalErr)
 		}
 
 		if pomodoro.ID != id {
@@ -191,43 +135,24 @@ func (f *FileStorage) UpdatePomodoroState(
 		pomodoro.RemainingTime = time.Duration(remainSec) * time.Second
 		pomodoro.ElapsedTime = time.Duration(elapsedSec) * time.Second
 
-		updatedData, err := json.MarshalIndent(pomodoro, "", "  ")
-		if err != nil {
-			return fmt.Errorf("failed to marshal updated pomodoro: %w", err)
-		}
-
-		if err := os.WriteFile(f.pomodoroFile, updatedData, filePermissions); err != nil {
-			return fmt.Errorf("failed to write updated pomodoro file: %w", err)
-		}
-
-		return nil
+		return writeJSON(f.pomodoroFile, pomodoro)
 	})
+	if err != nil {
+		return nil, err
+	}
 
-	return pomodoro, err
+	return pomodoro, nil
 }
 
 // DeletePomodoro deletes the pomodoro session file if the ID matches the current session.
 func (f *FileStorage) DeletePomodoro(id string) error {
 	return f.withFileLock(func() error {
-		if _, err := os.Stat(f.pomodoroFile); os.IsNotExist(err) {
-			return nil
+		var pomodoro *domain.Pomodoro
+		if err := readJSON(f.pomodoroFile, &pomodoro); err != nil {
+			return err
 		}
 
-		data, err := os.ReadFile(f.pomodoroFile)
-		if err != nil {
-			return fmt.Errorf("failed to read pomodoro file: %w", err)
-		}
-
-		if len(data) == 0 {
-			return nil
-		}
-
-		var p storage.Pomodoro
-		if unmarshalErr := json.Unmarshal(data, &p); unmarshalErr != nil {
-			return fmt.Errorf("failed to unmarshal pomodoro: %w", unmarshalErr)
-		}
-
-		if p.ID != id {
+		if pomodoro == nil || pomodoro.ID != id {
 			return nil
 		}
 
@@ -239,7 +164,7 @@ func (f *FileStorage) DeletePomodoro(id string) error {
 }
 
 // SaveTask persists a task to the tasks file.
-func (f *FileStorage) SaveTask(task *storage.Task) error {
+func (f *FileStorage) SaveTask(task *domain.Task) error {
 	return f.withFileLock(func() error {
 		tasks, err := f.readTasks()
 		if err != nil {
@@ -264,8 +189,8 @@ func (f *FileStorage) SaveTask(task *storage.Task) error {
 }
 
 // GetTasks retrieves all tasks.
-func (f *FileStorage) GetTasks() ([]*storage.Task, error) {
-	var tasks []*storage.Task
+func (f *FileStorage) GetTasks() ([]*domain.Task, error) {
+	var tasks []*domain.Task
 
 	err := f.withFileLock(func() error {
 		var err error
@@ -277,8 +202,8 @@ func (f *FileStorage) GetTasks() ([]*storage.Task, error) {
 }
 
 // GetTaskByID retrieves a specific task by ID.
-func (f *FileStorage) GetTaskByID(id string) (*storage.Task, error) {
-	var foundTask *storage.Task
+func (f *FileStorage) GetTaskByID(id string) (*domain.Task, error) {
+	var foundTask *domain.Task
 
 	err := f.withFileLock(func() error {
 		tasks, err := f.readTasks()
@@ -300,7 +225,7 @@ func (f *FileStorage) GetTaskByID(id string) (*storage.Task, error) {
 }
 
 // UpdateTask updates an existing task.
-func (f *FileStorage) UpdateTask(task *storage.Task) error {
+func (f *FileStorage) UpdateTask(task *domain.Task) error {
 	return f.withFileLock(func() error {
 		tasks, err := f.readTasks()
 		if err != nil {
@@ -350,36 +275,45 @@ func (f *FileStorage) DeleteTask(id string) error {
 	})
 }
 
-func (f *FileStorage) readTasks() ([]*storage.Task, error) {
-	if _, err := os.Stat(f.tasksFile); os.IsNotExist(err) {
-		return make([]*storage.Task, 0), nil
-	}
-
-	data, err := os.ReadFile(f.tasksFile)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read tasks file: %w", err)
-	}
-
-	if len(data) == 0 {
-		return make([]*storage.Task, 0), nil
-	}
-
-	var tasks []*storage.Task
-	if err := json.Unmarshal(data, &tasks); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal tasks: %w", err)
+func (f *FileStorage) readTasks() ([]*domain.Task, error) {
+	var tasks []*domain.Task
+	if err := readJSON(f.tasksFile, &tasks); err != nil {
+		return nil, err
 	}
 
 	return tasks, nil
 }
 
-func (f *FileStorage) writeTasks(tasks []*storage.Task) error {
-	data, err := json.MarshalIndent(tasks, "", "  ")
-	if err != nil {
-		return fmt.Errorf("failed to marshal tasks: %w", err)
+func (f *FileStorage) writeTasks(tasks []*domain.Task) error {
+	return writeJSON(f.tasksFile, tasks)
+}
+
+// readJSON decodes the file into v. It leaves v unchanged if the file is missing or empty.
+func readJSON(path string, v any) error {
+	data, err := os.ReadFile(filepath.Clean(path))
+	if errors.Is(err, os.ErrNotExist) || (err == nil && len(data) == 0) {
+		return nil
 	}
 
-	if err := os.WriteFile(f.tasksFile, data, filePermissions); err != nil {
-		return fmt.Errorf("failed to write tasks file: %w", err)
+	if err != nil {
+		return fmt.Errorf("failed to read storage file: %w", err)
+	}
+
+	if err := json.Unmarshal(data, v); err != nil {
+		return fmt.Errorf("failed to unmarshal %s: %w", path, err)
+	}
+
+	return nil
+}
+
+func writeJSON(path string, v any) error {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return fmt.Errorf("failed to marshal %s: %w", path, err)
+	}
+
+	if err := os.WriteFile(path, data, filePermissions); err != nil {
+		return fmt.Errorf("failed to write storage file: %w", err)
 	}
 
 	return nil

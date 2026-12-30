@@ -24,6 +24,9 @@ const (
 	// DefaultLongBreakSec default long break second.
 	DefaultLongBreakSec = 900
 
+	// DefaultBreakFrequency default number of work phases before a long break.
+	DefaultBreakFrequency = 3
+
 	// DefaultLogFile default log file path.
 	DefaultLogFile = "~/.gomodoro/gomodoro.log"
 
@@ -60,9 +63,10 @@ type APIConfig struct {
 
 // PomodoroConfig config for pomodoro.
 type PomodoroConfig struct {
-	WorkSec        int `mapstructure:"work_sec"        validate:"gt=0,lte=3600"`
-	ShortBreakSec  int `mapstructure:"short_break_sec" validate:"gt=0,lte=3600"`
-	LongBreakSec   int `mapstructure:"long_break_sec"  validate:"gt=0,lte=3600"`
+	WorkSec       int `mapstructure:"work_sec"        validate:"gt=0,lte=3600"`
+	ShortBreakSec int `mapstructure:"short_break_sec" validate:"gt=0,lte=3600"`
+	LongBreakSec  int `mapstructure:"long_break_sec"  validate:"gt=0,lte=3600"`
+	// BreakFrequency is the number of work phases before a long break.
 	BreakFrequency int `mapstructure:"break_frequency" validate:"gte=2,lte=9"`
 }
 
@@ -105,7 +109,7 @@ func DefaultConfig() *Config {
 			WorkSec:        DefaultWorkSec,
 			ShortBreakSec:  DefaultShortBreakSec,
 			LongBreakSec:   DefaultLongBreakSec,
-			BreakFrequency: 2, //nolint:mnd
+			BreakFrequency: DefaultBreakFrequency,
 		},
 		LogFile: DefaultLogFile,
 		Color: ColorConfig{

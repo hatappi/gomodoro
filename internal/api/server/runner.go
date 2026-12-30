@@ -41,7 +41,7 @@ func NewRunner(config *config.Config) *Runner {
 	eventBus := event.NewInMemoryBus()
 
 	taskService := core.NewTaskService(fileStorage, eventBus)
-	pomodoroService := core.NewPomodoroService(fileStorage, eventBus)
+	pomodoroService := core.NewPomodoroService(fileStorage, eventBus, config.Pomodoro.BreakFrequency)
 
 	return &Runner{
 		config:          config,

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/hatappi/gomodoro/internal/core/event"
+	"github.com/hatappi/gomodoro/internal/domain"
 	"github.com/hatappi/gomodoro/internal/graph/model"
 )
 
@@ -97,26 +98,26 @@ func convertModelEventCategoryToEventTypes(mcat model.EventCategory) ([]event.Ev
 	}
 }
 
-func convertEventPomodoroStateToModel(t event.PomodoroState) (model.PomodoroState, error) {
+func convertEventPomodoroStateToModel(t domain.PomodoroState) (model.PomodoroState, error) {
 	switch t {
-	case event.PomodoroStateActive:
+	case domain.PomodoroStateActive:
 		return model.PomodoroStateActive, nil
-	case event.PomodoroStatePaused:
+	case domain.PomodoroStatePaused:
 		return model.PomodoroStatePaused, nil
-	case event.PomodoroStateFinished:
+	case domain.PomodoroStateFinished:
 		return model.PomodoroStateFinished, nil
 	default:
 		return "", fmt.Errorf("unknown pomodoro state: %s", t)
 	}
 }
 
-func convertEventPomodoroPhaseToModel(t event.PomodoroPhase) (model.PomodoroPhase, error) {
+func convertEventPomodoroPhaseToModel(t domain.PomodoroPhase) (model.PomodoroPhase, error) {
 	switch t {
-	case event.PomodoroPhaseWork:
+	case domain.PomodoroPhaseWork:
 		return model.PomodoroPhaseWork, nil
-	case event.PomodoroPhaseShortBreak:
+	case domain.PomodoroPhaseShortBreak:
 		return model.PomodoroPhaseShortBreak, nil
-	case event.PomodoroPhaseLongBreak:
+	case domain.PomodoroPhaseLongBreak:
 		return model.PomodoroPhaseLongBreak, nil
 	default:
 		return "", fmt.Errorf("unknown pomodoro phase: %s", t)

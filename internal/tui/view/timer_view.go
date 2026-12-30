@@ -10,7 +10,7 @@ import (
 	"github.com/hatappi/go-kit/log"
 
 	"github.com/hatappi/gomodoro/internal/config"
-	"github.com/hatappi/gomodoro/internal/core/event"
+	"github.com/hatappi/gomodoro/internal/domain"
 	gomodoro_error "github.com/hatappi/gomodoro/internal/errors"
 	"github.com/hatappi/gomodoro/internal/tui/constants"
 	"github.com/hatappi/gomodoro/internal/tui/screen"
@@ -41,7 +41,7 @@ func (v *TimerView) DrawTimer(
 	ctx context.Context,
 	duration int,
 	title string,
-	phase event.PomodoroPhase,
+	phase domain.PomodoroPhase,
 	isPaused bool,
 ) error {
 	screen := v.screenClient.GetScreen()
@@ -87,9 +87,9 @@ func (v *TimerView) DrawTimer(
 
 	var bc tcell.Color
 	switch phase {
-	case event.PomodoroPhaseWork:
+	case domain.PomodoroPhaseWork:
 		bc = v.config.Color.TimerWorkFont
-	case event.PomodoroPhaseShortBreak, event.PomodoroPhaseLongBreak:
+	case domain.PomodoroPhaseShortBreak, domain.PomodoroPhaseLongBreak:
 		bc = v.config.Color.TimerBreakFont
 	}
 

@@ -9,7 +9,7 @@ import (
 	runewidth "github.com/mattn/go-runewidth"
 
 	"github.com/hatappi/gomodoro/internal/config"
-	"github.com/hatappi/gomodoro/internal/core"
+	"github.com/hatappi/gomodoro/internal/domain"
 	gomodoro_error "github.com/hatappi/gomodoro/internal/errors"
 	"github.com/hatappi/gomodoro/internal/tui/constants"
 	"github.com/hatappi/gomodoro/internal/tui/screen"
@@ -36,9 +36,9 @@ func NewTaskView(cfg *config.Config, sc screen.Client) *TaskView {
 // SelectTask displays the task selection UI and returns the selected task.
 func (v *TaskView) SelectTask(
 	_ context.Context,
-	tasks []*core.Task,
+	tasks []*domain.Task,
 	resetCursorPosition bool,
-) (*core.Task, constants.TaskAction, error) {
+) (*domain.Task, constants.TaskAction, error) {
 	v.screenClient.Clear()
 
 	if resetCursorPosition || len(tasks) == 0 {
@@ -147,12 +147,12 @@ func (v *TaskView) CreateTaskName(_ context.Context) (string, error) {
 }
 
 // renderTasks displays the task list.
-func (v *TaskView) renderTasks(tasks []*core.Task, offset, renderbleNum, cursorPosition int) []*core.Task {
+func (v *TaskView) renderTasks(tasks []*domain.Task, offset, renderbleNum, cursorPosition int) []*domain.Task {
 	w, h := v.screenClient.ScreenSize()
 
 	limit := min(v.selectOffset+renderbleNum, len(tasks))
 
-	renderedTasks := make([]*core.Task, 0, limit-offset)
+	renderedTasks := make([]*domain.Task, 0, limit-offset)
 	for y, t := range tasks[offset:limit] {
 		name := fmt.Sprintf("%3d: %s", offset+y+1, t.Title)
 		opts := []draw.Option{}

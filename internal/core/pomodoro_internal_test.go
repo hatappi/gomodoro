@@ -2,12 +2,14 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/hatappi/gomodoro/internal/config"
 	"github.com/hatappi/gomodoro/internal/core/event"
+	"github.com/hatappi/gomodoro/internal/domain"
 	"github.com/hatappi/gomodoro/internal/storage"
 	"github.com/hatappi/gomodoro/internal/storage/file"
 )
@@ -21,7 +23,8 @@ func newTestService(t *testing.T, tickInterval time.Duration) (*PomodoroService,
 	ch, unsubscribe := bus.SubscribeChannel(event.AllEventTypes)
 	t.Cleanup(unsubscribe)
 
-	s := NewPomodoroService(file.NewFileStorage(config.StorageConfig{Dir: t.TempDir()}), bus)
+	storage := file.NewFileStorage(config.StorageConfig{Dir: t.TempDir()})
+	s := NewPomodoroService(storage, bus, config.DefaultBreakFrequency)
 	s.tickInterval = tickInterval
 
 	t.Cleanup(func() {
@@ -33,7 +36,7 @@ func newTestService(t *testing.T, tickInterval time.Duration) (*PomodoroService,
 	return s, ch
 }
 
-func startPomodoro(t *testing.T, s *PomodoroService, work time.Duration) *Pomodoro {
+func startPomodoro(t *testing.T, s *PomodoroService, work time.Duration) *domain.Pomodoro {
 	t.Helper()
 
 	p, err := s.Start(context.Background(), work, time.Minute, time.Minute, "task")
@@ -92,8 +95,8 @@ type blockingStorage struct {
 }
 
 func (b *blockingStorage) UpdatePomodoroState(
-	id string, state storage.PomodoroState, remainSec, elapsedSec int,
-) (*storage.Pomodoro, error) {
+	id string, state domain.PomodoroState, remainSec, elapsedSec int,
+) (*domain.Pomodoro, error) {
 	if b.blocked.CompareAndSwap(false, true) {
 		close(b.entered)
 		<-b.release
@@ -108,18 +111,18 @@ func TestPomodoroService_StateChangeDuringTick(t *testing.T) {
 	tests := map[string]struct {
 		change func(s *PomodoroService, id string) error
 		// want is nil when the pomodoro is deleted.
-		want *event.PomodoroState
+		want *domain.PomodoroState
 	}{
 		"pause": {
 			change: func(s *PomodoroService, id string) error {
 				_, err := s.Pause(context.Background(), id)
 				return err
 			},
-			want: new(event.PomodoroStatePaused),
+			want: new(domain.PomodoroStatePaused),
 		},
 		"stop": {
 			change: func(s *PomodoroService, id string) error { return s.Stop(context.Background(), id) },
-			want:   new(event.PomodoroStateFinished),
+			want:   new(domain.PomodoroStateFinished),
 		},
 		"reset": {
 			change: func(s *PomodoroService, _ string) error {
@@ -170,6 +173,41 @@ func TestPomodoroService_StateChangeDuringTick(t *testing.T) {
 				t.Errorf("pomodoro is missing, want state %s", *tt.want)
 			case tt.want != nil && latest.State != *tt.want:
 				t.Errorf("state = %s, want %s", latest.State, *tt.want)
+			}
+		})
+	}
+}
+
+func TestPomodoroService_LongBreakFrequency(t *testing.T) {
+	t.Parallel()
+
+	const (
+		work  = domain.PomodoroPhaseWork
+		short = domain.PomodoroPhaseShortBreak
+		long  = domain.PomodoroPhaseLongBreak
+	)
+
+	tests := map[int][]domain.PomodoroPhase{
+		2: {work, short, work, long, work, short, work, long},
+		3: {work, short, work, short, work, long, work, short},
+	}
+
+	for frequency, want := range tests {
+		t.Run(fmt.Sprintf("every %d work phases", frequency), func(t *testing.T) {
+			t.Parallel()
+
+			s, _ := newTestService(t, time.Hour)
+			s.breakFrequency = frequency
+
+			for i, phase := range want {
+				p := startPomodoro(t, s, time.Minute)
+				if p.Phase != phase {
+					t.Errorf("phase %d = %s, want %s", i+1, p.Phase, phase)
+				}
+
+				if err := s.Stop(context.Background(), p.ID); err != nil {
+					t.Fatalf("Stop: %v", err)
+				}
 			}
 		})
 	}

@@ -13,30 +13,24 @@ import (
 	"github.com/hatappi/go-kit/log"
 
 	"github.com/hatappi/gomodoro/internal/core/event"
+	"github.com/hatappi/gomodoro/internal/domain"
 	"github.com/hatappi/gomodoro/internal/storage"
 )
 
-const defaultTickInterval = 1 * time.Second
+const (
+	defaultTickInterval = 1 * time.Second
 
-// Pomodoro represents a pomodoro session with its current state.
-type Pomodoro struct {
-	ID            string              `json:"id"`
-	State         event.PomodoroState `json:"state"`
-	StartTime     time.Time           `json:"start_time"`
-	WorkDuration  time.Duration       `json:"work_duration"`
-	BreakDuration time.Duration       `json:"break_duration"`
-	RemainingTime time.Duration       `json:"remaining_time"`
-	ElapsedTime   time.Duration       `json:"elapsed_time"`
-	Phase         event.PomodoroPhase `json:"phase"`
-	PhaseCount    int                 `json:"phase_count"`
-	PhaseDuration time.Duration       `json:"phase_duration"`
-	TaskID        string              `json:"task_id,omitempty"`
-}
+	// phasesPerWork is the number of phases counted for each work phase: the work itself and its break.
+	phasesPerWork = 2
+)
 
 // PomodoroService provides operations for managing pomodoro sessions.
 type PomodoroService struct {
 	storage  storage.PomodoroStorage
 	eventBus event.EventBus
+
+	// breakFrequency is the number of work phases before a long break.
+	breakFrequency int
 
 	// tickInterval is how often one second of the session is counted. Tests shorten it.
 	tickInterval time.Duration
@@ -48,11 +42,17 @@ type PomodoroService struct {
 }
 
 // NewPomodoroService creates a new pomodoro service instance.
-func NewPomodoroService(storage storage.PomodoroStorage, eventBus event.EventBus) *PomodoroService {
+// A long break follows every breakFrequency work phases.
+func NewPomodoroService(
+	storage storage.PomodoroStorage,
+	eventBus event.EventBus,
+	breakFrequency int,
+) *PomodoroService {
 	return &PomodoroService{
-		storage:      storage,
-		eventBus:     eventBus,
-		tickInterval: defaultTickInterval,
+		storage:        storage,
+		eventBus:       eventBus,
+		breakFrequency: breakFrequency,
+		tickInterval:   defaultTickInterval,
 	}
 }
 
@@ -63,7 +63,7 @@ func (s *PomodoroService) Start(
 	breakDuration time.Duration,
 	longBreakDuration time.Duration,
 	taskID string,
-) (*Pomodoro, error) {
+) (*domain.Pomodoro, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -72,7 +72,7 @@ func (s *PomodoroService) Start(
 		return nil, fmt.Errorf("failed to get latest pomodoro: %w", err)
 	}
 
-	if latestPomodoro != nil && latestPomodoro.State == event.PomodoroStateActive {
+	if latestPomodoro != nil && latestPomodoro.State == domain.PomodoroStateActive {
 		return nil, fmt.Errorf("active pomodoro session already exists")
 	}
 
@@ -83,9 +83,9 @@ func (s *PomodoroService) Start(
 		longBreakDuration,
 	)
 
-	pomodoro := &storage.Pomodoro{
+	pomodoro := &domain.Pomodoro{
 		ID:                uuid.New().String(),
-		State:             storage.PomodoroStateActive,
+		State:             domain.PomodoroStateActive,
 		StartTime:         time.Now(),
 		WorkDuration:      workDuration,
 		BreakDuration:     breakDuration,
@@ -105,11 +105,11 @@ func (s *PomodoroService) Start(
 
 	s.startTimer(ctx, pomodoro)
 
-	return s.storagePomodoroToCore(pomodoro), nil
+	return pomodoro, nil
 }
 
 // Pause pauses an active pomodoro session.
-func (s *PomodoroService) Pause(_ context.Context, id string) (*Pomodoro, error) {
+func (s *PomodoroService) Pause(_ context.Context, id string) (*domain.Pomodoro, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -124,7 +124,7 @@ func (s *PomodoroService) Pause(_ context.Context, id string) (*Pomodoro, error)
 
 	pomodoro, err := s.storage.UpdatePomodoroState(
 		id,
-		storage.PomodoroStatePaused,
+		domain.PomodoroStatePaused,
 		int(activePomodoro.RemainingTime.Seconds()),
 		int(activePomodoro.ElapsedTime.Seconds()),
 	)
@@ -135,11 +135,11 @@ func (s *PomodoroService) Pause(_ context.Context, id string) (*Pomodoro, error)
 	s.stopTimer()
 	s.publishPomodoroEvent(event.PomodoroPaused, pomodoro)
 
-	return s.storagePomodoroToCore(pomodoro), nil
+	return pomodoro, nil
 }
 
 // Resume resumes a paused pomodoro session.
-func (s *PomodoroService) Resume(ctx context.Context, id string) (*Pomodoro, error) {
+func (s *PomodoroService) Resume(ctx context.Context, id string) (*domain.Pomodoro, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -152,13 +152,13 @@ func (s *PomodoroService) Resume(ctx context.Context, id string) (*Pomodoro, err
 		return nil, fmt.Errorf("no active pomodoro found")
 	}
 
-	if activePomodoro.State != storage.PomodoroStatePaused {
+	if activePomodoro.State != domain.PomodoroStatePaused {
 		return nil, fmt.Errorf("pomodoro is not paused")
 	}
 
 	pomodoro, err := s.storage.UpdatePomodoroState(
 		id,
-		storage.PomodoroStateActive,
+		domain.PomodoroStateActive,
 		int(activePomodoro.RemainingTime.Seconds()),
 		int(activePomodoro.ElapsedTime.Seconds()),
 	)
@@ -170,7 +170,7 @@ func (s *PomodoroService) Resume(ctx context.Context, id string) (*Pomodoro, err
 
 	s.startTimer(ctx, pomodoro)
 
-	return s.storagePomodoroToCore(pomodoro), nil
+	return pomodoro, nil
 }
 
 // Stop stops the current pomodoro session.
@@ -189,7 +189,7 @@ func (s *PomodoroService) Stop(_ context.Context, id string) error {
 
 	pomodoro, err := s.storage.UpdatePomodoroState(
 		id,
-		storage.PomodoroStateFinished,
+		domain.PomodoroStateFinished,
 		0,
 		int(activePomodoro.ElapsedTime.Seconds()),
 	)
@@ -204,7 +204,7 @@ func (s *PomodoroService) Stop(_ context.Context, id string) error {
 }
 
 // Reset resets the current pomodoro session and clears the phase count.
-func (s *PomodoroService) Reset(_ context.Context) (*Pomodoro, error) {
+func (s *PomodoroService) Reset(_ context.Context) (*domain.Pomodoro, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -219,7 +219,7 @@ func (s *PomodoroService) Reset(_ context.Context) (*Pomodoro, error) {
 
 	pomodoro, err := s.storage.UpdatePomodoroState(
 		latestPomodoro.ID,
-		storage.PomodoroStateFinished,
+		domain.PomodoroStateFinished,
 		0,
 		int(latestPomodoro.ElapsedTime.Seconds()),
 	)
@@ -236,7 +236,7 @@ func (s *PomodoroService) Reset(_ context.Context) (*Pomodoro, error) {
 
 	s.publishPomodoroEvent(event.PomodoroReset, pomodoro)
 
-	return s.storagePomodoroToCore(pomodoro), nil
+	return pomodoro, nil
 }
 
 // Delete deletes a pomodoro session by ID.
@@ -253,7 +253,7 @@ func (s *PomodoroService) Delete(_ context.Context, id string) error {
 }
 
 // ActivePomodoro retrieves the current active pomodoro session if any.
-func (s *PomodoroService) ActivePomodoro() (*Pomodoro, error) {
+func (s *PomodoroService) ActivePomodoro() (*domain.Pomodoro, error) {
 	pomodoro, err := s.storage.GetActivePomodoro()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get active pomodoro: %w", err)
@@ -263,27 +263,22 @@ func (s *PomodoroService) ActivePomodoro() (*Pomodoro, error) {
 		return nil, fmt.Errorf("no active pomodoro found")
 	}
 
-	return s.storagePomodoroToCore(pomodoro), nil
+	return pomodoro, nil
 }
 
 // LatestPomodoro retrieves the most recent pomodoro session.
-func (s *PomodoroService) LatestPomodoro() (*Pomodoro, error) {
+func (s *PomodoroService) LatestPomodoro() (*domain.Pomodoro, error) {
 	pomodoro, err := s.storage.GetLatestPomodoro()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get latest pomodoro: %w", err)
 	}
 
-	if pomodoro == nil {
-		//nolint:nilnil
-		return nil, nil
-	}
-
-	return s.storagePomodoroToCore(pomodoro), nil
+	return pomodoro, nil
 }
 
 // startTimer starts the timer for a pomodoro session, replacing any running one.
 // The caller must hold s.mu.
-func (s *PomodoroService) startTimer(ctx context.Context, pomodoro *storage.Pomodoro) {
+func (s *PomodoroService) startTimer(ctx context.Context, pomodoro *domain.Pomodoro) {
 	s.stopTimer()
 
 	// The timer must outlive the request that started it.
@@ -337,13 +332,13 @@ func (s *PomodoroService) tick(ctx context.Context, id string, remainingSecs, el
 		return false
 	}
 
-	s.updateAndPublish(ctx, event.PomodoroTick, id, storage.PomodoroStateActive, remainingSecs, elapsedSecs)
+	s.updateAndPublish(ctx, event.PomodoroTick, id, domain.PomodoroStateActive, remainingSecs, elapsedSecs)
 
 	if remainingSecs > 0 {
 		return false
 	}
 
-	s.updateAndPublish(ctx, event.PomodoroCompleted, id, storage.PomodoroStateFinished, 0, elapsedSecs)
+	s.updateAndPublish(ctx, event.PomodoroCompleted, id, domain.PomodoroStateFinished, 0, elapsedSecs)
 	s.stopTimer()
 
 	return true
@@ -353,7 +348,7 @@ func (s *PomodoroService) updateAndPublish(
 	ctx context.Context,
 	eventType event.EventType,
 	id string,
-	state storage.PomodoroState,
+	state domain.PomodoroState,
 	remainingSecs, elapsedSecs int,
 ) {
 	pomodoro, err := s.storage.UpdatePomodoroState(id, state, remainingSecs, elapsedSecs)
@@ -366,16 +361,16 @@ func (s *PomodoroService) updateAndPublish(
 }
 
 // publishPomodoroEvent publishes a pomodoro event to the event bus.
-func (s *PomodoroService) publishPomodoroEvent(eventType event.EventType, p *storage.Pomodoro) {
+func (s *PomodoroService) publishPomodoroEvent(eventType event.EventType, p *domain.Pomodoro) {
 	e := event.PomodoroEvent{
 		Type:          eventType,
 		Timestamp:     time.Now(),
 		ID:            p.ID,
-		State:         event.PomodoroState(p.State),
+		State:         p.State,
 		RemainingTime: p.RemainingTime,
 		ElapsedTime:   p.ElapsedTime,
 		TaskID:        p.TaskID,
-		Phase:         event.PomodoroPhase(p.Phase),
+		Phase:         p.Phase,
 		PhaseCount:    p.PhaseCount,
 		PhaseDuration: p.PhaseDuration,
 	}
@@ -383,46 +378,25 @@ func (s *PomodoroService) publishPomodoroEvent(eventType event.EventType, p *sto
 	s.eventBus.Publish(e)
 }
 
-// storagePomodoroToCore converts a storage.Pomodoro to a core.Pomodoro.
-func (s *PomodoroService) storagePomodoroToCore(p *storage.Pomodoro) *Pomodoro {
-	if p == nil {
-		return nil
-	}
-
-	return &Pomodoro{
-		ID:            p.ID,
-		State:         event.PomodoroState(p.State),
-		StartTime:     p.StartTime,
-		WorkDuration:  p.WorkDuration,
-		BreakDuration: p.BreakDuration,
-		RemainingTime: p.RemainingTime,
-		ElapsedTime:   p.ElapsedTime,
-		Phase:         event.PomodoroPhase(p.Phase),
-		PhaseDuration: p.PhaseDuration,
-		PhaseCount:    p.PhaseCount,
-		TaskID:        p.TaskID,
-	}
-}
-
 func (s *PomodoroService) determinePhaseAndDuration(
-	latestPomodoro *Pomodoro,
+	latestPomodoro *domain.Pomodoro,
 	workDuration, breakDuration,
 	longBreakDuration time.Duration,
-) (storage.PomodoroPhase, time.Duration, int) {
+) (domain.PomodoroPhase, time.Duration, int) {
 	if latestPomodoro == nil {
-		return storage.PomodoroPhaseWork, workDuration, 1
+		return domain.PomodoroPhaseWork, workDuration, 1
 	}
 
 	phaseCount := latestPomodoro.PhaseCount + 1
 
-	breakPhases := []event.PomodoroPhase{event.PomodoroPhaseShortBreak, event.PomodoroPhaseLongBreak}
+	breakPhases := []domain.PomodoroPhase{domain.PomodoroPhaseShortBreak, domain.PomodoroPhaseLongBreak}
 	if slices.Contains(breakPhases, latestPomodoro.Phase) {
-		return storage.PomodoroPhaseWork, workDuration, phaseCount
+		return domain.PomodoroPhaseWork, workDuration, phaseCount
 	}
 
-	if time.Duration(phaseCount)%6 == 0 {
-		return storage.PomodoroPhaseLongBreak, longBreakDuration, phaseCount
+	if phaseCount%(phasesPerWork*s.breakFrequency) == 0 {
+		return domain.PomodoroPhaseLongBreak, longBreakDuration, phaseCount
 	}
 
-	return storage.PomodoroPhaseShortBreak, breakDuration, phaseCount
+	return domain.PomodoroPhaseShortBreak, breakDuration, phaseCount
 }

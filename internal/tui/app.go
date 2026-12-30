@@ -11,8 +11,8 @@ import (
 	"github.com/hatappi/gomodoro/internal/client/graphql"
 	gqlgen "github.com/hatappi/gomodoro/internal/client/graphql/generated"
 	"github.com/hatappi/gomodoro/internal/config"
-	"github.com/hatappi/gomodoro/internal/core"
 	"github.com/hatappi/gomodoro/internal/core/event"
+	"github.com/hatappi/gomodoro/internal/domain"
 	gomodoro_error "github.com/hatappi/gomodoro/internal/errors"
 	"github.com/hatappi/gomodoro/internal/notify"
 	"github.com/hatappi/gomodoro/internal/tui/constants"
@@ -183,7 +183,7 @@ func (a *App) Run(ctx context.Context) error {
 
 		// Execute completion functions
 		for _, cf := range a.completeFuncs {
-			go cf(ctx, task.Title, pomodoro.Phase == event.PomodoroPhaseWork, res.elapsedTime)
+			go cf(ctx, task.Title, pomodoro.Phase == domain.PomodoroPhaseWork, res.elapsedTime)
 		}
 
 		action, err := a.pomodoroView.SelectNextTask(ctx)
@@ -228,7 +228,7 @@ func (a *App) Finish(_ context.Context) {
 }
 
 // selectTask handles task selection and creation.
-func (a *App) selectTask(ctx context.Context, resetCursorPosition bool) (*core.Task, error) {
+func (a *App) selectTask(ctx context.Context, resetCursorPosition bool) (*domain.Task, error) {
 	tasks, err := a.loadTasks(ctx)
 	if err != nil {
 		return nil, err
@@ -259,7 +259,7 @@ func (a *App) selectTask(ctx context.Context, resetCursorPosition bool) (*core.T
 }
 
 // handleDeleteTask deletes a task and returns a new selected task.
-func (a *App) handleDeleteTask(ctx context.Context, task *core.Task) (*core.Task, error) {
+func (a *App) handleDeleteTask(ctx context.Context, task *domain.Task) (*domain.Task, error) {
 	if task == nil {
 		//nolint:nilnil
 		return nil, nil
@@ -282,7 +282,7 @@ func (a *App) handleDeleteTask(ctx context.Context, task *core.Task) (*core.Task
 }
 
 // handleNewTask creates a new task.
-func (a *App) handleNewTask(ctx context.Context) (*core.Task, error) {
+func (a *App) handleNewTask(ctx context.Context) (*domain.Task, error) {
 	name, err := a.taskView.CreateTaskName(ctx)
 	if err != nil {
 		return nil, err
@@ -297,7 +297,7 @@ func (a *App) handleNewTask(ctx context.Context) (*core.Task, error) {
 }
 
 // loadTasks loads tasks from the API.
-func (a *App) loadTasks(ctx context.Context) ([]*core.Task, error) {
+func (a *App) loadTasks(ctx context.Context) ([]*domain.Task, error) {
 	tasks, err := a.graphqlClient.GetAllTasks(ctx)
 	if err != nil {
 		return nil, err
@@ -465,7 +465,7 @@ func (a *App) toggleTimer(ctx context.Context) {
 		return
 	}
 
-	if currentPomodoro.State == event.PomodoroStatePaused {
+	if currentPomodoro.State == domain.PomodoroStatePaused {
 		_, _ = a.graphqlClient.ResumePomodoro(ctx)
 	} else {
 		_, _ = a.graphqlClient.PausePomodoro(ctx)

@@ -17,8 +17,8 @@ import (
 	"github.com/hatappi/gomodoro/internal/client/graphql/conv"
 	gqlgen "github.com/hatappi/gomodoro/internal/client/graphql/generated"
 	"github.com/hatappi/gomodoro/internal/config"
-	"github.com/hatappi/gomodoro/internal/core"
 	"github.com/hatappi/gomodoro/internal/core/event"
+	"github.com/hatappi/gomodoro/internal/domain"
 )
 
 const (
@@ -172,7 +172,7 @@ func (c *ClientWrapper) CheckHealth(ctx context.Context) error {
 }
 
 // GetAllTasks retrieves all tasks from the server.
-func (c *ClientWrapper) GetAllTasks(ctx context.Context) ([]*core.Task, error) {
+func (c *ClientWrapper) GetAllTasks(ctx context.Context) ([]*domain.Task, error) {
 	res, err := gqlgen.GetAllTasks(ctx, c.queryClient)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tasks: %w", err)
@@ -180,7 +180,7 @@ func (c *ClientWrapper) GetAllTasks(ctx context.Context) ([]*core.Task, error) {
 
 	tasks := res.Tasks.Edges
 
-	result := make([]*core.Task, 0, len(tasks))
+	result := make([]*domain.Task, 0, len(tasks))
 	for _, task := range tasks {
 		result = append(result, conv.ToCoreTask(task.Node.TaskDetails))
 	}
@@ -189,7 +189,7 @@ func (c *ClientWrapper) GetAllTasks(ctx context.Context) ([]*core.Task, error) {
 }
 
 // GetTask retrieves a task by ID from the server.
-func (c *ClientWrapper) GetTask(ctx context.Context, id string) (*core.Task, error) {
+func (c *ClientWrapper) GetTask(ctx context.Context, id string) (*domain.Task, error) {
 	res, err := gqlgen.GetTask(ctx, c.queryClient, id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tasks: %w", err)
@@ -199,7 +199,7 @@ func (c *ClientWrapper) GetTask(ctx context.Context, id string) (*core.Task, err
 }
 
 // CreateTask creates a new task on the server.
-func (c *ClientWrapper) CreateTask(ctx context.Context, title string) (*core.Task, error) {
+func (c *ClientWrapper) CreateTask(ctx context.Context, title string) (*domain.Task, error) {
 	res, err := gqlgen.CreateTask(ctx, c.queryClient, title)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create task: %w", err)
@@ -223,7 +223,7 @@ func (c *ClientWrapper) DeleteTask(ctx context.Context, id string) error {
 }
 
 // GetCurrentPomodoro retrieves the current active pomodoro session from the server.
-func (c *ClientWrapper) GetCurrentPomodoro(ctx context.Context) (*core.Pomodoro, error) {
+func (c *ClientWrapper) GetCurrentPomodoro(ctx context.Context) (*domain.Pomodoro, error) {
 	res, err := gqlgen.GetCurrentPomodoro(ctx, c.queryClient)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get current pomodoro: %w", err)
@@ -233,7 +233,7 @@ func (c *ClientWrapper) GetCurrentPomodoro(ctx context.Context) (*core.Pomodoro,
 }
 
 // StartPomodoro starts a new pomodoro session on the server.
-func (c *ClientWrapper) StartPomodoro(ctx context.Context, input gqlgen.StartPomodoroInput) (*core.Pomodoro, error) {
+func (c *ClientWrapper) StartPomodoro(ctx context.Context, input gqlgen.StartPomodoroInput) (*domain.Pomodoro, error) {
 	res, err := gqlgen.StartPomodoro(ctx, c.queryClient, input)
 	if err != nil {
 		return nil, fmt.Errorf("failed to start pomodoro: %w", err)
@@ -243,7 +243,7 @@ func (c *ClientWrapper) StartPomodoro(ctx context.Context, input gqlgen.StartPom
 }
 
 // PausePomodoro pauses the current active pomodoro session on the server.
-func (c *ClientWrapper) PausePomodoro(ctx context.Context) (*core.Pomodoro, error) {
+func (c *ClientWrapper) PausePomodoro(ctx context.Context) (*domain.Pomodoro, error) {
 	res, err := gqlgen.PausePomodoro(ctx, c.queryClient)
 	if err != nil {
 		return nil, fmt.Errorf("failed to pause pomodoro: %w", err)
@@ -253,7 +253,7 @@ func (c *ClientWrapper) PausePomodoro(ctx context.Context) (*core.Pomodoro, erro
 }
 
 // ResumePomodoro resumes a paused pomodoro session on the server.
-func (c *ClientWrapper) ResumePomodoro(ctx context.Context) (*core.Pomodoro, error) {
+func (c *ClientWrapper) ResumePomodoro(ctx context.Context) (*domain.Pomodoro, error) {
 	res, err := gqlgen.ResumePomodoro(ctx, c.queryClient)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resume pomodoro: %w", err)
@@ -263,7 +263,7 @@ func (c *ClientWrapper) ResumePomodoro(ctx context.Context) (*core.Pomodoro, err
 }
 
 // StopPomodoro stops the current active pomodoro session on the server.
-func (c *ClientWrapper) StopPomodoro(ctx context.Context) (*core.Pomodoro, error) {
+func (c *ClientWrapper) StopPomodoro(ctx context.Context) (*domain.Pomodoro, error) {
 	res, err := gqlgen.StopPomodoro(ctx, c.queryClient)
 	if err != nil {
 		return nil, fmt.Errorf("failed to stop pomodoro: %w", err)
@@ -273,7 +273,7 @@ func (c *ClientWrapper) StopPomodoro(ctx context.Context) (*core.Pomodoro, error
 }
 
 // ResetPomodoro resets the current pomodoro session on the server.
-func (c *ClientWrapper) ResetPomodoro(ctx context.Context) (*core.Pomodoro, error) {
+func (c *ClientWrapper) ResetPomodoro(ctx context.Context) (*domain.Pomodoro, error) {
 	res, err := gqlgen.ResetPomodoro(ctx, c.queryClient)
 	if err != nil {
 		return nil, fmt.Errorf("failed to reset pomodoro: %w", err)

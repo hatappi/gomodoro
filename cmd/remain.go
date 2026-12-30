@@ -8,7 +8,7 @@ import (
 
 	"github.com/hatappi/gomodoro/internal/client/graphql"
 	"github.com/hatappi/gomodoro/internal/config"
-	"github.com/hatappi/gomodoro/internal/core/event"
+	"github.com/hatappi/gomodoro/internal/domain"
 )
 
 // secondsPerMinute represents the number of seconds in a minute.
@@ -48,7 +48,7 @@ func newRemainCmd() *cobra.Command {
 			}
 
 			var remainingStr string
-			if slices.Contains([]event.PomodoroState{event.PomodoroStateActive, event.PomodoroStatePaused}, pomodoro.State) {
+			if slices.Contains([]domain.PomodoroState{domain.PomodoroStateActive, domain.PomodoroStatePaused}, pomodoro.State) {
 				sec := int(pomodoro.RemainingTime.Seconds())
 				minutes := sec / secondsPerMinute
 				seconds := sec % secondsPerMinute

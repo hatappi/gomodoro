@@ -16,6 +16,8 @@ const confTpl = `# pomodoro:
 #   work_sec: {{ .Pomodoro.WorkSec }}
 #   short_break_sec: {{ .Pomodoro.ShortBreakSec }}
 #   long_break_sec: {{ .Pomodoro.LongBreakSec }}
+#   # The number of work phases before a long break (2-9)
+#   break_frequency: {{ .Pomodoro.BreakFrequency }}
 # toggl:
 #   enable: false
 #   # https://track.toggl.com/{organization_id}/projects/{project_id}/team
