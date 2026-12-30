@@ -46,7 +46,11 @@ func (r *subscriptionResolver) EventReceived(ctx context.Context, input model.Ev
 						return
 					}
 
-					outCh <- ev
+					select {
+					case outCh <- ev:
+					case <-ctx.Done():
+						return
+					}
 				case event.TaskEvent:
 					ev, err := conv.ConvertTaskEventToModelEvent(evt)
 					if err != nil {
@@ -54,7 +58,11 @@ func (r *subscriptionResolver) EventReceived(ctx context.Context, input model.Ev
 						return
 					}
 
-					outCh <- ev
+					select {
+					case outCh <- ev:
+					case <-ctx.Done():
+						return
+					}
 				default:
 					transport.AddSubscriptionError(ctx, gqlerror.Errorf("unknown event type: %T", evt))
 				}
