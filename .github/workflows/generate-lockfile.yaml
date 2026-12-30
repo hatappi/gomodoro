@@ -1,0 +1,24 @@
+# Temporary: generates actions.lock for review. Removed in a follow-up commit.
+name: Generate lockfile (temporary)
+
+on:
+  push:
+    branches:
+      - claude/actions-lockfile
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: gh extension install github/gh-actions-lock --pin v0.5.1
+      - run: rm .github/workflows/generate-lockfile.yaml
+      - run: gh actions-lock
+      - run: git add -A && git --no-pager diff --cached --no-color

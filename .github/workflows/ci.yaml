@@ -61,7 +61,7 @@ jobs:
           echo "args=${{ inputs.reviewdog_args }}" >> $GITHUB_OUTPUT
 
       - name: golangci-lint
-        uses: reviewdog/action-golangci-lint@284129a3ac23bc5d8ac1522e0b6511df74a8836d # v2.10.2
+        uses: reviewdog/action-golangci-lint@v2.10.2
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           level: warning
