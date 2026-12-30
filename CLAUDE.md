@@ -75,4 +75,5 @@ Gomodoro is a Pomodoro timer with clean architecture implementing domain-driven 
 ## Notes
 
 - Code generation is required after GraphQL schema changes
+- GitHub Actions are locked in `.github/workflows/actions.lock`. After changing a `uses:` line, run `gh actions-lock` ([extension](https://github.com/github/gh-actions-lock)); never edit the lockfile by hand
 - Binary includes git hash for version tracking
