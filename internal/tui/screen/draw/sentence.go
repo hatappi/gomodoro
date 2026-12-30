@@ -8,7 +8,7 @@ import (
 	runewidth "github.com/mattn/go-runewidth"
 )
 
-// Sentence is draw the sentence.
+// Sentence is draw the sentence. The caller is responsible for showing the screen.
 func Sentence(s tcell.Screen, x, y, width int, str string, centered bool, opts ...Option) int {
 	if centered {
 		str = adjustMessage(width, str)
@@ -66,7 +66,6 @@ func Sentence(s tcell.Screen, x, y, width int, str string, centered bool, opts .
 		s.SetContent(x+i, y, deferred[0], deferred[1:], style)
 	}
 
-	s.Show()
 	return x + i + dwidth
 }
 

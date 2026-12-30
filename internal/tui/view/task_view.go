@@ -181,6 +181,7 @@ func (v *TaskView) renderTasks(tasks []*core.Task, offset, renderbleNum, cursorP
 		true,
 		draw.WithBackgroundColor(v.config.Color.StatusBarBackground),
 	)
+	v.screenClient.GetScreen().Show()
 
 	return renderedTasks
 }

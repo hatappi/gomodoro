@@ -73,7 +73,8 @@ func (v *TimerView) DrawTimer(
 	timerPaddingHeight := (timerRenderHeight - timerHeight) / timerPaddingFactor
 
 	x := int(math.Round(leftMargin + timerPaddingWidth))
-	y := int(math.Round(topMargin + timerPaddingHeight))
+	// Round down so that the timer never overlaps the status bar on the last row.
+	y := int(math.Floor(topMargin + timerPaddingHeight))
 	log.FromContext(ctx).V(1).Info("screen information",
 		"x", x,
 		"y", y,
@@ -107,12 +108,14 @@ func (v *TimerView) DrawTimer(
 	draw.Sentence(
 		screen,
 		0,
-		screenWidth-1,
-		screenHeight,
+		screenHeight-1,
+		screenWidth,
 		"(e): end timer / (Enter): stop start timer",
 		true,
 		draw.WithBackgroundColor(v.config.Color.StatusBarBackground),
 	)
+
+	screen.Show()
 
 	return nil
 }
