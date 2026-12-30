@@ -8,27 +8,6 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-const (
-	// TimerBaseWidth is base width of timer.
-	TimerBaseWidth = 21
-	// TimerBaseHeight is base height of timer.
-	TimerBaseHeight = 5
-)
-
-var glyphs = map[rune][TimerBaseHeight]string{
-	'0': {"####", "#  #", "#  #", "#  #", "####"},
-	'1': {"   #", "   #", "   #", "   #", "   #"},
-	'2': {"####", "   #", "####", "#   ", "####"},
-	'3': {"####", "   #", "####", "   #", "####"},
-	'4': {"# # ", "# # ", "####", "  # ", "  # "},
-	'5': {"####", "#   ", "####", "   #", "####"},
-	'6': {"#   ", "#   ", "####", "#  #", "####"},
-	'7': {"####", "   #", "   #", "   #", "   #"},
-	'8': {"####", "#  #", "####", "#  #", "####"},
-	'9': {"####", "#  #", "####", "   #", "####"},
-	':': {" ", "#", " ", "#", " "},
-}
-
 // Timer draws the time as big text magnified by mag. The caller is responsible for showing the screen.
 func Timer(s tcell.Screen, x, y, mag, minutes, seconds int, opts ...Option) {
 	style := tcell.StyleDefault
@@ -45,14 +24,14 @@ func Timer(s tcell.Screen, x, y, mag, minutes, seconds int, opts ...Option) {
 	}
 }
 
-// bigText returns the lines of text rendered with glyphs, where '#' marks a filled cell.
+// bigText returns the lines of text where '#' marks a filled cell.
 func bigText(text string, mag int) []string {
 	lines := make([]string, 0, TimerBaseHeight*mag)
 
 	for row := range TimerBaseHeight {
 		cols := make([]string, 0, len(text))
 		for _, r := range text {
-			cols = append(cols, glyphs[r][row])
+			cols = append(cols, glyph(r)[row])
 		}
 
 		var line strings.Builder
@@ -66,4 +45,13 @@ func bigText(text string, mag int) []string {
 	}
 
 	return lines
+}
+
+// glyph returns the rows of a digit or the separator.
+func glyph(r rune) []string {
+	if r == ':' {
+		return strings.Fields(separator)
+	}
+
+	return strings.Fields(numbers[r-'0'])
 }
