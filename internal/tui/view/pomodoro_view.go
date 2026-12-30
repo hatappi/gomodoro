@@ -37,6 +37,7 @@ func (v *PomodoroView) SelectNextTask(_ context.Context) (constants.PomodoroActi
 		true,
 		draw.WithBackgroundColor(v.config.Color.StatusBarBackground),
 	)
+	v.screenClient.GetScreen().Show()
 
 	for {
 		e := <-v.screenClient.GetEventChan()

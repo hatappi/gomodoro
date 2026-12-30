@@ -41,6 +41,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          cache-dependency-path: go.sum
+          go-version-file: go.mod
+
       - name: Set golangci-lint outputs
         id: golangci-lint
         run: |
@@ -63,6 +69,7 @@ jobs:
           reporter: github-pr-review
           reviewdog_flags: ${{ steps.reviewdog.outputs.args }}
           golangci_lint_version: "${{ steps.golangci-lint.outputs.version }}"
+          go_version_file: go.mod
 
   test:
     name: Test

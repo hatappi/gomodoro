@@ -29,6 +29,7 @@ func (v *ErrorView) DrawSmallScreen(_ context.Context, w, h int) error {
 
 	//nolint:mnd
 	draw.Sentence(screen, 0, h/2, w, "Please expand the screen size", true)
+	screen.Show()
 
 	return nil
 }
