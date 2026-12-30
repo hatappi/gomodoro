@@ -87,7 +87,7 @@ func convertModelEventCategoryToEventTypes(mcat model.EventCategory) ([]event.Ev
 	case model.EventCategoryPomodoro:
 		return []event.EventType{
 			event.PomodoroStarted, event.PomodoroPaused, event.PomodoroResumed,
-			event.PomodoroCompleted, event.PomodoroStopped, event.PomodoroTick,
+			event.PomodoroCompleted, event.PomodoroStopped, event.PomodoroReset, event.PomodoroTick,
 		}, nil
 	case model.EventCategoryTask:
 		return []event.EventType{
@@ -136,6 +136,8 @@ func convertEventTypeToModel(t event.EventType) (model.EventType, error) {
 		return model.EventTypePomodoroCompleted, nil
 	case event.PomodoroStopped:
 		return model.EventTypePomodoroStopped, nil
+	case event.PomodoroReset:
+		return model.EventTypePomodoroReset, nil
 	case event.PomodoroTick:
 		return model.EventTypePomodoroTick, nil
 	case event.TaskCreated:

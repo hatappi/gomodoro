@@ -12,6 +12,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/hatappi/gomodoro/internal/client/graphql"
+	gqlgen "github.com/hatappi/gomodoro/internal/client/graphql/generated"
 	"github.com/hatappi/gomodoro/internal/config"
 	"github.com/hatappi/gomodoro/internal/core"
 	"github.com/hatappi/gomodoro/internal/core/event"
@@ -79,7 +80,7 @@ func TestServer_UpdateTaskWithoutTitleKeepsTitle(t *testing.T) {
 	t.Parallel()
 
 	ts := newTestServer(t)
-	client := graphql.NewClientWrapper(config.APIConfig{Addr: strings.TrimPrefix(ts.URL, "http://")})
+	client := newTestClient(ts)
 
 	task, err := client.CreateTask(context.Background(), "title")
 	if err != nil {
@@ -182,5 +183,68 @@ func TestWithRecordToggl_StartsEntryBeforeElapsedTime(t *testing.T) {
 
 	if poster.duration != int(elapsed.Seconds()) {
 		t.Errorf("duration = %d, want %d", poster.duration, int(elapsed.Seconds()))
+	}
+}
+
+func newTestClient(ts *httptest.Server) *graphql.ClientWrapper {
+	return graphql.NewClientWrapper(config.APIConfig{Addr: strings.TrimPrefix(ts.URL, "http://")})
+}
+
+func TestServer_CurrentPomodoroIsNullWithoutSession(t *testing.T) {
+	t.Parallel()
+
+	pomodoro, err := newTestClient(newTestServer(t)).GetCurrentPomodoro(context.Background())
+	if pomodoro != nil || err != nil {
+		t.Errorf("GetCurrentPomodoro = %+v, %v, want nil, nil", pomodoro, err)
+	}
+}
+
+func TestServer_ResetIsPublishedToSubscribers(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	client := newTestClient(newTestServer(t))
+
+	if _, err := client.ConnectSubscription(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = client.DisconnectSubscription() }()
+
+	events, errs, _, err := client.SubscribeToEvents(ctx, gqlgen.EventReceivedInput{
+		EventCategory: []gqlgen.EventCategory{gqlgen.EventCategoryPomodoro},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The subscription starts asynchronously, so repeat until an event arrives.
+	ticker := time.NewTicker(50 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case e := <-events:
+			if e.GetEventType() == event.PomodoroReset {
+				return
+			}
+		case err := <-errs:
+			t.Fatalf("subscription failed: %v", err)
+		case <-ctx.Done():
+			t.Fatal("timed out waiting for the reset event")
+		case <-ticker.C:
+			input := gqlgen.StartPomodoroInput{
+				WorkDurationSec: 60, BreakDurationSec: 60, LongBreakDurationSec: 60, TaskId: "task",
+			}
+			if _, err := client.StartPomodoro(ctx, input); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := client.ResetPomodoro(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }

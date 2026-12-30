@@ -222,14 +222,19 @@ func (c *ClientWrapper) DeleteTask(ctx context.Context, id string) error {
 	return fmt.Errorf("failed to delete task")
 }
 
-// GetCurrentPomodoro retrieves the current active pomodoro session from the server.
+// GetCurrentPomodoro retrieves the latest pomodoro session from the server. It returns nil if there is none.
 func (c *ClientWrapper) GetCurrentPomodoro(ctx context.Context) (*domain.Pomodoro, error) {
 	res, err := gqlgen.GetCurrentPomodoro(ctx, c.queryClient)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get current pomodoro: %w", err)
 	}
 
-	return conv.ToCorePomodoro(res.GetCurrentPomodoro().PomodoroDetails)
+	if res.CurrentPomodoro == nil {
+		//nolint:nilnil // Having no session is not an error.
+		return nil, nil
+	}
+
+	return conv.ToCorePomodoro(res.CurrentPomodoro.PomodoroDetails)
 }
 
 // StartPomodoro starts a new pomodoro session on the server.

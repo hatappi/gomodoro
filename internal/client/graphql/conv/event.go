@@ -78,6 +78,8 @@ func toEventType(eventType gqlgen.EventType) (event.EventType, error) {
 		return event.PomodoroCompleted, nil
 	case gqlgen.EventTypePomodoroStopped:
 		return event.PomodoroStopped, nil
+	case gqlgen.EventTypePomodoroReset:
+		return event.PomodoroReset, nil
 	case gqlgen.EventTypePomodoroTick:
 		return event.PomodoroTick, nil
 	case gqlgen.EventTypeTaskCreated:
