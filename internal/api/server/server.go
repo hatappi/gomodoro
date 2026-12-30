@@ -13,7 +13,6 @@ import (
 	"github.com/99designs/gqlgen/graphql/handler/transport"
 	"github.com/99designs/gqlgen/graphql/playground"
 	"github.com/go-chi/chi/v5"
-	"github.com/gorilla/websocket"
 
 	"github.com/hatappi/go-kit/log"
 
@@ -84,9 +83,9 @@ func (s *Server) setupGraphQL(eventBus event.EventBus) {
 	srv.AddTransport(transport.GET{})
 	srv.AddTransport(transport.POST{})
 
-	srv.AddTransport(transport.Websocket{
-		Upgrader: websocket.Upgrader{CheckOrigin: func(_ *http.Request) bool { return true }},
-	})
+	// The default origin check rejects browsers on other sites.
+	// Clients that send no Origin header, such as the CLI, are accepted.
+	srv.AddTransport(transport.Websocket{})
 
 	srv.Use(extension.Introspection{})
 
