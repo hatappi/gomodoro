@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,6 +15,8 @@ import (
 	"github.com/hatappi/gomodoro/internal/core/event"
 	"github.com/hatappi/gomodoro/internal/storage"
 )
+
+const defaultTickInterval = 1 * time.Second
 
 // Pomodoro represents a pomodoro session with its current state.
 type Pomodoro struct {
@@ -34,16 +37,22 @@ type Pomodoro struct {
 type PomodoroService struct {
 	storage  storage.PomodoroStorage
 	eventBus event.EventBus
-	ticker   *time.Ticker
-	stopChan chan struct{}
+
+	// tickInterval is how often one second of the session is counted. Tests shorten it.
+	tickInterval time.Duration
+
+	// mu serializes state changes, including the ones made by the timer goroutine.
+	mu sync.Mutex
+	// cancelTimer stops the running timer. It is nil when no timer is running.
+	cancelTimer context.CancelFunc
 }
 
 // NewPomodoroService creates a new pomodoro service instance.
 func NewPomodoroService(storage storage.PomodoroStorage, eventBus event.EventBus) *PomodoroService {
 	return &PomodoroService{
-		storage:  storage,
-		eventBus: eventBus,
-		stopChan: make(chan struct{}),
+		storage:      storage,
+		eventBus:     eventBus,
+		tickInterval: defaultTickInterval,
 	}
 }
 
@@ -55,6 +64,9 @@ func (s *PomodoroService) Start(
 	longBreakDuration time.Duration,
 	taskID string,
 ) (*Pomodoro, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	latestPomodoro, err := s.LatestPomodoro()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get latest pomodoro: %w", err)
@@ -71,16 +83,6 @@ func (s *PomodoroService) Start(
 		longBreakDuration,
 	)
 
-	var phaseDuration time.Duration
-	switch phase {
-	case storage.PomodoroPhaseLongBreak:
-		phaseDuration = longBreakDuration
-	case storage.PomodoroPhaseShortBreak:
-		phaseDuration = breakDuration
-	default:
-		phaseDuration = workDuration
-	}
-
 	pomodoro := &storage.Pomodoro{
 		ID:                uuid.New().String(),
 		State:             storage.PomodoroStateActive,
@@ -90,7 +92,7 @@ func (s *PomodoroService) Start(
 		LongBreakDuration: longBreakDuration,
 		RemainingTime:     duration,
 		Phase:             phase,
-		PhaseDuration:     phaseDuration,
+		PhaseDuration:     duration,
 		PhaseCount:        phaseCount,
 		TaskID:            taskID,
 	}
@@ -101,14 +103,15 @@ func (s *PomodoroService) Start(
 
 	s.publishPomodoroEvent(event.PomodoroStarted, pomodoro)
 
-	s.startTimer(ctx, pomodoro.ID, duration)
+	s.startTimer(ctx, pomodoro)
 
 	return s.storagePomodoroToCore(pomodoro), nil
 }
 
 // Pause pauses an active pomodoro session.
 func (s *PomodoroService) Pause(_ context.Context, id string) (*Pomodoro, error) {
-	s.stopTimer()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	activePomodoro, err := s.storage.GetActivePomodoro()
 	if err != nil {
@@ -129,6 +132,7 @@ func (s *PomodoroService) Pause(_ context.Context, id string) (*Pomodoro, error)
 		return nil, fmt.Errorf("failed to update pomodoro state: %w", err)
 	}
 
+	s.stopTimer()
 	s.publishPomodoroEvent(event.PomodoroPaused, pomodoro)
 
 	return s.storagePomodoroToCore(pomodoro), nil
@@ -136,6 +140,9 @@ func (s *PomodoroService) Pause(_ context.Context, id string) (*Pomodoro, error)
 
 // Resume resumes a paused pomodoro session.
 func (s *PomodoroService) Resume(ctx context.Context, id string) (*Pomodoro, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	activePomodoro, err := s.storage.GetActivePomodoro()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get active pomodoro: %w", err)
@@ -161,14 +168,15 @@ func (s *PomodoroService) Resume(ctx context.Context, id string) (*Pomodoro, err
 
 	s.publishPomodoroEvent(event.PomodoroResumed, pomodoro)
 
-	s.startTimer(ctx, id, pomodoro.RemainingTime)
+	s.startTimer(ctx, pomodoro)
 
 	return s.storagePomodoroToCore(pomodoro), nil
 }
 
 // Stop stops the current pomodoro session.
 func (s *PomodoroService) Stop(_ context.Context, id string) error {
-	s.stopTimer()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	activePomodoro, err := s.storage.GetActivePomodoro()
 	if err != nil {
@@ -189,6 +197,7 @@ func (s *PomodoroService) Stop(_ context.Context, id string) error {
 		return fmt.Errorf("failed to update pomodoro state: %w", err)
 	}
 
+	s.stopTimer()
 	s.publishPomodoroEvent(event.PomodoroStopped, pomodoro)
 
 	return nil
@@ -196,7 +205,8 @@ func (s *PomodoroService) Stop(_ context.Context, id string) error {
 
 // Reset resets the current pomodoro session and clears the phase count.
 func (s *PomodoroService) Reset(_ context.Context) (*Pomodoro, error) {
-	s.stopTimer()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	latestPomodoro, err := s.storage.GetLatestPomodoro()
 	if err != nil {
@@ -217,6 +227,8 @@ func (s *PomodoroService) Reset(_ context.Context) (*Pomodoro, error) {
 		return nil, fmt.Errorf("failed to update pomodoro state: %w", err)
 	}
 
+	s.stopTimer()
+
 	err = s.storage.DeletePomodoro(latestPomodoro.ID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to delete pomodoro: %w", err)
@@ -227,8 +239,11 @@ func (s *PomodoroService) Reset(_ context.Context) (*Pomodoro, error) {
 	return s.storagePomodoroToCore(pomodoro), nil
 }
 
-// actvePomooro.IDa pomodoro session by ID.
+// Delete deletes a pomodoro session by ID.
 func (s *PomodoroService) Delete(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	err := s.storage.DeletePomodoro(id)
 	if err != nil {
 		return fmt.Errorf("failed to delete pomodoro: %w", err)
@@ -266,69 +281,88 @@ func (s *PomodoroService) LatestPomodoro() (*Pomodoro, error) {
 	return s.storagePomodoroToCore(pomodoro), nil
 }
 
-// startTimer starts the timer for a pomodoro session.
-func (s *PomodoroService) startTimer(ctx context.Context, id string, duration time.Duration) {
+// startTimer starts the timer for a pomodoro session, replacing any running one.
+// The caller must hold s.mu.
+func (s *PomodoroService) startTimer(ctx context.Context, pomodoro *storage.Pomodoro) {
 	s.stopTimer()
 
-	s.ticker = time.NewTicker(1 * time.Second)
+	// The timer must outlive the request that started it.
+	timerCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	s.cancelTimer = cancel
 
-	originalDuration := duration
-
-	go func() {
-		remainingSecs := int(duration.Seconds())
-
-		for {
-			select {
-			case <-s.ticker.C:
-				remainingSecs--
-
-				pomodoro, err := s.storage.UpdatePomodoroState(
-					id,
-					storage.PomodoroStateActive,
-					remainingSecs,
-					int(originalDuration.Seconds())-remainingSecs,
-				)
-				if err != nil {
-					log.FromContext(ctx).Error(err, "Failed to update pomodoro time")
-				}
-
-				s.publishPomodoroEvent(event.PomodoroTick, pomodoro)
-
-				if remainingSecs <= 0 {
-					pomodoro, err := s.storage.UpdatePomodoroState(
-						id,
-						storage.PomodoroStateFinished,
-						0,
-						int(originalDuration.Seconds()),
-					)
-					if err != nil {
-						log.FromContext(ctx).Error(err, "Failed to update pomodoro state")
-					}
-
-					s.publishPomodoroEvent(event.PomodoroCompleted, pomodoro)
-
-					s.stopTimer()
-					return
-				}
-
-			case <-s.stopChan:
-				return
-			}
-		}
-	}()
+	go s.runTimer(
+		timerCtx,
+		pomodoro.ID,
+		int(pomodoro.RemainingTime.Seconds()),
+		int(pomodoro.ElapsedTime.Seconds()),
+	)
 }
 
 // stopTimer stops any running timer.
+// The caller must hold s.mu, so the timer cannot change the pomodoro once this returns.
 func (s *PomodoroService) stopTimer() {
-	if s.ticker != nil {
-		s.ticker.Stop()
-		s.ticker = nil
+	if s.cancelTimer != nil {
+		s.cancelTimer()
+		s.cancelTimer = nil
+	}
+}
 
+// runTimer counts down until the pomodoro completes or ctx is canceled.
+func (s *PomodoroService) runTimer(ctx context.Context, id string, remainingSecs, elapsedSecs int) {
+	ticker := time.NewTicker(s.tickInterval)
+	defer ticker.Stop()
+
+	for {
 		select {
-		case s.stopChan <- struct{}{}:
-		default:
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			remainingSecs--
+			elapsedSecs++
+
+			if completed := s.tick(ctx, id, remainingSecs, elapsedSecs); completed {
+				return
+			}
 		}
 	}
+}
+
+// tick records one elapsed second and reports whether the pomodoro has completed.
+func (s *PomodoroService) tick(ctx context.Context, id string, remainingSecs, elapsedSecs int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// The timer may have been stopped while this tick was waiting for the lock.
+	if ctx.Err() != nil {
+		return false
+	}
+
+	s.updateAndPublish(ctx, event.PomodoroTick, id, storage.PomodoroStateActive, remainingSecs, elapsedSecs)
+
+	if remainingSecs > 0 {
+		return false
+	}
+
+	s.updateAndPublish(ctx, event.PomodoroCompleted, id, storage.PomodoroStateFinished, 0, elapsedSecs)
+	s.stopTimer()
+
+	return true
+}
+
+func (s *PomodoroService) updateAndPublish(
+	ctx context.Context,
+	eventType event.EventType,
+	id string,
+	state storage.PomodoroState,
+	remainingSecs, elapsedSecs int,
+) {
+	pomodoro, err := s.storage.UpdatePomodoroState(id, state, remainingSecs, elapsedSecs)
+	if err != nil {
+		log.FromContext(ctx).Error(err, "Failed to update pomodoro state", "eventType", eventType)
+		return
+	}
+
+	s.publishPomodoroEvent(eventType, pomodoro)
 }
 
 // publishPomodoroEvent publishes a pomodoro event to the event bus.
