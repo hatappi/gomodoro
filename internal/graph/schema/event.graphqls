@@ -9,6 +9,8 @@ enum EventType {
   POMODORO_RESUMED
   POMODORO_COMPLETED
   POMODORO_STOPPED
+  # The session was deleted and the phase count starts over. The payload is the deleted session.
+  POMODORO_RESET
   POMODORO_TICK
   TASK_CREATED
   TASK_UPDATED

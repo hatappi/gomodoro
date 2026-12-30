@@ -173,6 +173,7 @@ const (
 	EventTypePomodoroResumed   EventType = "POMODORO_RESUMED"
 	EventTypePomodoroCompleted EventType = "POMODORO_COMPLETED"
 	EventTypePomodoroStopped   EventType = "POMODORO_STOPPED"
+	EventTypePomodoroReset     EventType = "POMODORO_RESET"
 	EventTypePomodoroTick      EventType = "POMODORO_TICK"
 	EventTypeTaskCreated       EventType = "TASK_CREATED"
 	EventTypeTaskUpdated       EventType = "TASK_UPDATED"
@@ -185,6 +186,7 @@ var AllEventType = []EventType{
 	EventTypePomodoroResumed,
 	EventTypePomodoroCompleted,
 	EventTypePomodoroStopped,
+	EventTypePomodoroReset,
 	EventTypePomodoroTick,
 	EventTypeTaskCreated,
 	EventTypeTaskUpdated,
@@ -193,7 +195,7 @@ var AllEventType = []EventType{
 
 func (e EventType) IsValid() bool {
 	switch e {
-	case EventTypePomodoroStarted, EventTypePomodoroPaused, EventTypePomodoroResumed, EventTypePomodoroCompleted, EventTypePomodoroStopped, EventTypePomodoroTick, EventTypeTaskCreated, EventTypeTaskUpdated, EventTypeTaskDeleted:
+	case EventTypePomodoroStarted, EventTypePomodoroPaused, EventTypePomodoroResumed, EventTypePomodoroCompleted, EventTypePomodoroStopped, EventTypePomodoroReset, EventTypePomodoroTick, EventTypeTaskCreated, EventTypeTaskUpdated, EventTypeTaskDeleted:
 		return true
 	}
 	return false

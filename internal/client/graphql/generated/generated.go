@@ -505,6 +505,7 @@ const (
 	EventTypePomodoroResumed   EventType = "POMODORO_RESUMED"
 	EventTypePomodoroCompleted EventType = "POMODORO_COMPLETED"
 	EventTypePomodoroStopped   EventType = "POMODORO_STOPPED"
+	EventTypePomodoroReset     EventType = "POMODORO_RESET"
 	EventTypePomodoroTick      EventType = "POMODORO_TICK"
 	EventTypeTaskCreated       EventType = "TASK_CREATED"
 	EventTypeTaskUpdated       EventType = "TASK_UPDATED"
@@ -517,6 +518,7 @@ var AllEventType = []EventType{
 	EventTypePomodoroResumed,
 	EventTypePomodoroCompleted,
 	EventTypePomodoroStopped,
+	EventTypePomodoroReset,
 	EventTypePomodoroTick,
 	EventTypeTaskCreated,
 	EventTypeTaskUpdated,
@@ -725,11 +727,11 @@ func (v *GetCurrentPomodoroCurrentPomodoro) __premarshalJSON() (*__premarshalGet
 
 // GetCurrentPomodoroResponse is returned by GetCurrentPomodoro on success.
 type GetCurrentPomodoroResponse struct {
-	CurrentPomodoro GetCurrentPomodoroCurrentPomodoro `json:"currentPomodoro"`
+	CurrentPomodoro *GetCurrentPomodoroCurrentPomodoro `json:"currentPomodoro"`
 }
 
 // GetCurrentPomodoro returns GetCurrentPomodoroResponse.CurrentPomodoro, and is useful for accessing the field via an interface.
-func (v *GetCurrentPomodoroResponse) GetCurrentPomodoro() GetCurrentPomodoroCurrentPomodoro {
+func (v *GetCurrentPomodoroResponse) GetCurrentPomodoro() *GetCurrentPomodoroCurrentPomodoro {
 	return v.CurrentPomodoro
 }
 

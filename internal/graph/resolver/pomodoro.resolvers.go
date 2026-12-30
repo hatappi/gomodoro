@@ -7,7 +7,6 @@ package resolver
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/hatappi/gomodoro/internal/graph/conv"
@@ -89,10 +88,6 @@ func (r *queryResolver) CurrentPomodoro(ctx context.Context) (*model.Pomodoro, e
 	pomodoro, err := r.PomodoroService.LatestPomodoro()
 	if err != nil {
 		return nil, err
-	}
-
-	if pomodoro == nil {
-		return nil, fmt.Errorf("no current pomodoro")
 	}
 
 	return conv.FromPomodoro(pomodoro)

@@ -18,6 +18,7 @@ input StartPomodoroInput {
 }
 
 extend type Query {
+  # The latest session, or null if there is none.
   currentPomodoro: Pomodoro
 }
 

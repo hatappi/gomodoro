@@ -154,36 +154,25 @@ func (a *App) Run(ctx context.Context) error {
 	}
 
 	for {
-		type timerResult struct {
-			elapsedTime int
-			err         error
-		}
-		resultCh := make(chan timerResult, 1)
-		go func() {
-			elapsedTime, err := a.runTimer(ctx, task.Title)
-			resultCh <- timerResult{elapsedTime: elapsedTime, err: err}
-		}()
+		isWorkTime, elapsedTime, err := a.runPomodoro(ctx, task)
+		if errors.Is(err, gomodoro_error.ErrReset) {
+			task, err = a.selectTask(ctx, true)
+			if err != nil {
+				return err
+			}
 
-		pomodoro, err := a.graphqlClient.StartPomodoro(ctx, gqlgen.StartPomodoroInput{
-			WorkDurationSec:      a.workSec,
-			BreakDurationSec:     a.shortBreakSec,
-			LongBreakDurationSec: a.longBreakSec,
-			TaskId:               task.ID,
-		})
+			continue
+		}
+
 		if err != nil {
 			return err
 		}
 
-		res := <-resultCh
-		if res.err != nil {
-			return res.err
-		}
-
-		log.FromContext(ctx).V(1).Info("Pomodoro finished", "elapsedTime", res.elapsedTime, "err", nil)
+		log.FromContext(ctx).V(1).Info("Pomodoro finished", "elapsedTime", elapsedTime, "err", nil)
 
 		// Execute completion functions
 		for _, cf := range a.completeFuncs {
-			go cf(ctx, task.Title, pomodoro.Phase == domain.PomodoroPhaseWork, res.elapsedTime)
+			go cf(ctx, task.Title, isWorkTime, elapsedTime)
 		}
 
 		action, err := a.pomodoroView.SelectNextTask(ctx)
@@ -220,6 +209,36 @@ func (a *App) Run(ctx context.Context) error {
 			// no action
 		}
 	}
+}
+
+// runPomodoro starts a pomodoro and shows its timer until the pomodoro ends.
+// It returns whether it was a work phase and the elapsed time in seconds.
+func (a *App) runPomodoro(ctx context.Context, task *domain.Task) (bool, int, error) {
+	type timerResult struct {
+		elapsedTime int
+		err         error
+	}
+
+	resultCh := make(chan timerResult, 1)
+
+	go func() {
+		elapsedTime, err := a.runTimer(ctx, task.Title)
+		resultCh <- timerResult{elapsedTime: elapsedTime, err: err}
+	}()
+
+	pomodoro, err := a.graphqlClient.StartPomodoro(ctx, gqlgen.StartPomodoroInput{
+		WorkDurationSec:      a.workSec,
+		BreakDurationSec:     a.shortBreakSec,
+		LongBreakDurationSec: a.longBreakSec,
+		TaskId:               task.ID,
+	})
+	if err != nil {
+		return false, 0, err
+	}
+
+	res := <-resultCh
+
+	return pomodoro.Phase == domain.PomodoroPhaseWork, res.elapsedTime, res.err
 }
 
 // Finish cleans up resources when the app is closed.
@@ -399,6 +418,10 @@ func (a *App) handleScreenEvent(ctx context.Context, e any) (int, error) {
 func (a *App) handlePomodoroEvent(ctx context.Context, ev event.PomodoroEvent, taskName string) (int, error) {
 	log.FromContext(ctx).V(1).Info("event", "event", ev, "remainSec", ev.RemainingTime.Seconds())
 
+	if ev.Type == event.PomodoroReset {
+		return 0, gomodoro_error.ErrReset
+	}
+
 	remainSec := int(ev.RemainingTime.Seconds())
 
 	err := a.timerView.DrawTimer(ctx, remainSec, taskName, ev.Phase, ev.Type == event.PomodoroPaused)
@@ -453,6 +476,10 @@ func (a *App) getCurrentElapsedTime(ctx context.Context) (int, error) {
 	current, err := a.graphqlClient.GetCurrentPomodoro(ctx)
 	if err != nil {
 		return 0, err
+	}
+
+	if current == nil {
+		return 0, nil
 	}
 
 	return int(current.ElapsedTime.Seconds()), nil

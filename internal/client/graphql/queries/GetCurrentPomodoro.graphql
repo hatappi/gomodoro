@@ -1,4 +1,5 @@
 query GetCurrentPomodoro {
+  # @genqlient(pointer: true)
   currentPomodoro {
     ...PomodoroDetails
   }
