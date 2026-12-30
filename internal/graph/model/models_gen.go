@@ -148,7 +148,7 @@ func (e *EventCategory) UnmarshalGQL(v any) error {
 }
 
 func (e EventCategory) MarshalGQL(w io.Writer) {
-	fmt.Fprint(w, strconv.Quote(e.String()))
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
 func (e *EventCategory) UnmarshalJSON(b []byte) error {
@@ -217,7 +217,7 @@ func (e *EventType) UnmarshalGQL(v any) error {
 }
 
 func (e EventType) MarshalGQL(w io.Writer) {
-	fmt.Fprint(w, strconv.Quote(e.String()))
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
 func (e *EventType) UnmarshalJSON(b []byte) error {
@@ -274,7 +274,7 @@ func (e *PomodoroPhase) UnmarshalGQL(v any) error {
 }
 
 func (e PomodoroPhase) MarshalGQL(w io.Writer) {
-	fmt.Fprint(w, strconv.Quote(e.String()))
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
 func (e *PomodoroPhase) UnmarshalJSON(b []byte) error {
@@ -331,7 +331,7 @@ func (e *PomodoroState) UnmarshalGQL(v any) error {
 }
 
 func (e PomodoroState) MarshalGQL(w io.Writer) {
-	fmt.Fprint(w, strconv.Quote(e.String()))
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
 func (e *PomodoroState) UnmarshalJSON(b []byte) error {

@@ -357,7 +357,7 @@ func (a *App) runTimer(ctx context.Context, taskName string) (int, error) {
 }
 
 // handleScreenEvent processes screen events and returns elapsed time and error if action is completed.
-func (a *App) handleScreenEvent(ctx context.Context, e interface{}) (int, error) {
+func (a *App) handleScreenEvent(ctx context.Context, e any) (int, error) {
 	action, err := a.timerView.HandleScreenEvent(ctx, e)
 	if err != nil {
 		if errors.Is(err, gomodoro_error.ErrCancel) {

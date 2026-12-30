@@ -96,7 +96,7 @@ func (s *Server) setupGraphQL(eventBus event.EventBus) {
 }
 
 // Listen starts listening on the configured address and returns a net.Listener.
-func (s *Server) Listen() (net.Listener, error) {
+func (s *Server) Listen(ctx context.Context) (net.Listener, error) {
 	s.httpServer = &http.Server{
 		Addr:         s.config.Addr,
 		Handler:      s.router,
@@ -104,7 +104,9 @@ func (s *Server) Listen() (net.Listener, error) {
 		WriteTimeout: s.config.WriteTimeout,
 	}
 
-	ln, err := net.Listen("tcp", s.config.Addr)
+	var lc net.ListenConfig
+
+	ln, err := lc.Listen(ctx, "tcp", s.config.Addr)
 	if err != nil {
 		return nil, fmt.Errorf("failed to listen: %w", err)
 	}

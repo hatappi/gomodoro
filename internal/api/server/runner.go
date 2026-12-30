@@ -76,7 +76,7 @@ func (r *Runner) Start(ctx context.Context) error {
 
 	r.server = NewServer(r.config.API, r.pomodoroService, r.taskService, r.eventBus, opts...)
 
-	ln, err := r.server.Listen()
+	ln, err := r.server.Listen(ctx)
 	if err != nil {
 		return err
 	}

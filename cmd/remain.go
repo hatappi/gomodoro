@@ -1,4 +1,3 @@
-// Package cmd has startCmd defined
 package cmd
 
 import (

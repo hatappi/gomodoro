@@ -1,4 +1,3 @@
-// Package cmd has versionCmd defined
 package cmd
 
 import (

@@ -11,12 +11,12 @@ const waitTimeout = 5 * time.Second
 
 func tick(count int) event.PomodoroEvent {
 	return event.PomodoroEvent{
-		BaseEvent:  event.BaseEvent{Type: event.PomodoroTick},
+		Type:       event.PomodoroTick,
 		PhaseCount: count,
 	}
 }
 
-func receive(t *testing.T, ch <-chan interface{}) event.PomodoroEvent {
+func receive(t *testing.T, ch <-chan any) event.PomodoroEvent {
 	t.Helper()
 
 	select {
@@ -64,7 +64,7 @@ func TestInMemoryBus_DeliversOnlySubscribedTypes(t *testing.T) {
 	ch, unsubscribe := bus.SubscribeChannel([]event.EventType{event.PomodoroTick})
 	defer unsubscribe()
 
-	bus.Publish(event.TaskEvent{BaseEvent: event.BaseEvent{Type: event.TaskCreated}})
+	bus.Publish(event.TaskEvent{Type: event.TaskCreated})
 	bus.Publish(tick(1))
 
 	if got := receive(t, ch).PhaseCount; got != 1 {

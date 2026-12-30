@@ -1,4 +1,3 @@
-// Package event provides event types and event handling mechanisms
 package event
 
 import (
@@ -86,7 +85,7 @@ type PomodoroEvent struct {
 
 // GetEventType returns the event type.
 func (e PomodoroEvent) GetEventType() EventType {
-	return e.BaseEvent.Type
+	return e.Type
 }
 
 // TaskEvent represents events related to tasks.
@@ -98,5 +97,5 @@ type TaskEvent struct {
 
 // GetEventType returns the event type.
 func (e TaskEvent) GetEventType() EventType {
-	return e.BaseEvent.Type
+	return e.Type
 }

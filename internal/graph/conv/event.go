@@ -39,7 +39,7 @@ func ConvertPomodoroEventToModelEvent(evt event.PomodoroEvent) (*model.Event, er
 		return nil, fmt.Errorf("failed to convert pomodoro phase: %w", err)
 	}
 
-	eventType, err := convertEventTypeToModel(evt.BaseEvent.Type)
+	eventType, err := convertEventTypeToModel(evt.Type)
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert event type: %w", err)
 	}
@@ -64,7 +64,7 @@ func ConvertPomodoroEventToModelEvent(evt event.PomodoroEvent) (*model.Event, er
 
 // ConvertTaskEventToModelEvent processes a task event.
 func ConvertTaskEventToModelEvent(evt event.TaskEvent) (*model.Event, error) {
-	eventType, err := convertEventTypeToModel(evt.BaseEvent.Type)
+	eventType, err := convertEventTypeToModel(evt.Type)
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert event type: %w", err)
 	}

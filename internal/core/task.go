@@ -116,12 +116,10 @@ func (s *TaskService) DeleteTask(_ context.Context, id string) error {
 
 func (s *TaskService) publishTaskEvent(eventType event.EventType, t *storage.Task) {
 	e := event.TaskEvent{
-		BaseEvent: event.BaseEvent{
-			Type:      eventType,
-			Timestamp: time.Now(),
-		},
-		ID:    t.ID,
-		Title: t.Title,
+		Type:      eventType,
+		Timestamp: time.Now(),
+		ID:        t.ID,
+		Title:     t.Title,
 	}
 
 	s.eventBus.Publish(e)

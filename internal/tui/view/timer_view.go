@@ -1,4 +1,3 @@
-// Package view provides UI components for the TUI
 package view
 
 import (
@@ -87,9 +86,10 @@ func (v *TimerView) DrawTimer(
 	draw.Sentence(screen, x, y, int(timerWidth), title, true)
 
 	var bc tcell.Color
-	if phase == event.PomodoroPhaseWork {
+	switch phase {
+	case event.PomodoroPhaseWork:
 		bc = v.config.Color.TimerWorkFont
-	} else if phase == event.PomodoroPhaseShortBreak || phase == event.PomodoroPhaseLongBreak {
+	case event.PomodoroPhaseShortBreak, event.PomodoroPhaseLongBreak:
 		bc = v.config.Color.TimerBreakFont
 	}
 
@@ -121,7 +121,7 @@ func (v *TimerView) DrawTimer(
 }
 
 // HandleScreenEvent processes user input events.
-func (v *TimerView) HandleScreenEvent(_ context.Context, e interface{}) (constants.TimerAction, error) {
+func (v *TimerView) HandleScreenEvent(_ context.Context, e any) (constants.TimerAction, error) {
 	switch ev := e.(type) {
 	case screen.EventCancel:
 		return constants.TimerActionCancel, gomodoro_error.ErrCancel

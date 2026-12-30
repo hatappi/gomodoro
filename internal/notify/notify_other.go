@@ -1,5 +1,4 @@
 //go:build !darwin
-// +build !darwin
 
 // Package notify notification
 package notify

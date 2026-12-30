@@ -1,83 +1,75 @@
 version: "2"
+
 run:
   timeout: 5m
-  issues-exit-code: 1
-  tests: true
   modules-download-mode: readonly
   allow-parallel-runners: true
 
-output:
-  formats:
-  - format: colored-line-number
-  print-issued-lines: true
-  print-linter-name: true
-
-linters-settings:
-  errcheck:
-    check-blank: false
-
-  govet:
-    enable-all: true
-    disable:
-      - fieldalignment
-
-  gofmt:
-    simplify: true
-
-  goimports:
-    local-prefixes: github.com/hatappi/gomodoro
-
-  gci:
-    custom-order: true
-    sections:
-      - standard
-      - default
-      - prefix(github.com/hatappi)
-      - prefix(github.com/hatappi/gomodoro)
-
-  ireturn:
-    allow:
-      - error
-      - github.com\/gdamore\/tcell\.Screen
-      - github.com\/gdamore\/tcell\/v2\.Screen
-      - github.com\/mitchellh\/mapstructure\.DecodeHookFunc
-      - github.com\/Khan\/genqlient\/graphql.WSConn
-      - github.com\/hatappi\/gomodoro\/graph.MutationResolver
-      - github.com\/hatappi\/gomodoro\/graph.QueryResolver
-      - github.com\/hatappi\/gomodoro\/graph.SubscriptionResolver
-      - net
-
-  forbidigo:
-    forbid:
-      - '^log\..+(# Use github.com/hatappi/go-kit/log)'
-
-  cyclop:
-    max-complexity: 20
-
 linters:
-  enable-all: true
+  default: all
   disable:
-    - wrapcheck
-    - varnamelen
-    - nlreturn
-    - gochecknoglobals
+    - depguard
+    - embeddedstructfieldcheck
     - err113
     - exhaustruct
-    - wsl
+    - exhaustruct_v5
+    - funcorder
     - funlen
-    - tagliatelle
+    - gochecknoglobals
+    - nlreturn
+    - noinlineerr
     - perfsprint
-    - depguard
-    # deprecated linters
-    - exportloopref
+    - tagliatelle
+    - varnamelen
+    - wrapcheck
+    # Deprecated in favor of wsl_v5
+    - wsl
+    - wsl_v5
+  settings:
+    cyclop:
+      max-complexity: 20
+    forbidigo:
+      forbid:
+        - pattern: ^log\..+(# Use github.com/hatappi/go-kit/log)
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+    ireturn:
+      allow:
+        - error
+        - github.com\/gdamore\/tcell\/v2\.Screen
+        - github.com\/go-viper\/mapstructure\/v2\.DecodeHookFunc
+        - github.com\/Khan\/genqlient\/graphql.WSConn
+        - net
+  exclusions:
+    # Skip files with a "Code generated" comment anywhere, which includes the gqlgen resolvers.
+    generated: lax
+    rules:
+      - path: _test\.go
+        linters:
+          - goconst
 
 issues:
-  exclude-use-default: false
   max-issues-per-linter: 0
   max-same-issues: 0
-  new: false
-  exclude-files:
-  - internal/client/graphql/generated.go
-  - graph/generated.go
-  - graph/model/models_gen.go
 
+formatters:
+  enable:
+    - gci
+    - gofmt
+    - gofumpt
+    - goimports
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/hatappi)
+        - prefix(github.com/hatappi/gomodoro)
+      custom-order: true
+    goimports:
+      local-prefixes:
+        - github.com/hatappi/gomodoro
+  exclusions:
+    generated: lax

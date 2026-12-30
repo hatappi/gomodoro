@@ -1,4 +1,4 @@
-// Package cmd has rootCmd defined
+// Package cmd implements CLI commands
 package cmd
 
 import (
@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 
-	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
@@ -67,7 +66,7 @@ func newRootCmd() *cobra.Command {
 
 // initConfig reads in config file and ENV variables if set.
 func initConfig() {
-	configPath, err := homedir.Expand(cfgFile)
+	configPath, err := config.ExpandHome(cfgFile)
 	cobra.CheckErr(err)
 	viper.SetConfigFile(configPath)
 

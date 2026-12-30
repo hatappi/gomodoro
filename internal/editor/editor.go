@@ -2,13 +2,14 @@
 package editor
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"strings"
 )
 
 // ContentsByLine gets contents edited with editor by line.
-func ContentsByLine(initialText string) ([]string, error) {
+func ContentsByLine(ctx context.Context, initialText string) ([]string, error) {
 	tmpfile, err := os.CreateTemp("", "gomodoro")
 	if err != nil {
 		return nil, err
@@ -24,7 +25,7 @@ func ContentsByLine(initialText string) ([]string, error) {
 		return nil, err
 	}
 
-	if err = edit(tmpfile.Name()); err != nil {
+	if err = edit(ctx, tmpfile.Name()); err != nil {
 		return nil, err
 	}
 
@@ -36,13 +37,14 @@ func ContentsByLine(initialText string) ([]string, error) {
 	return strings.Split(string(b), "\n"), nil
 }
 
-func edit(filepath string) error {
+func edit(ctx context.Context, filepath string) error {
 	cmdName := "vi"
 	if e := os.Getenv("EDITOR"); e != "" {
 		cmdName = e
 	}
 
-	c := exec.Command(cmdName, filepath)
+	//nolint:gosec // Running the user's own editor is the purpose of this function.
+	c := exec.CommandContext(ctx, cmdName, filepath)
 	c.Stdin = os.Stdin
 	c.Stdout = os.Stdout
 	c.Stderr = os.Stderr

@@ -14,7 +14,7 @@ import (
 
 const waitTimeout = 5 * time.Second
 
-func newTestService(t *testing.T, tickInterval time.Duration) (*PomodoroService, <-chan interface{}) {
+func newTestService(t *testing.T, tickInterval time.Duration) (*PomodoroService, <-chan any) {
 	t.Helper()
 
 	bus := event.NewInMemoryBus()
@@ -44,7 +44,7 @@ func startPomodoro(t *testing.T, s *PomodoroService, work time.Duration) *Pomodo
 	return p
 }
 
-func waitForEvent(t *testing.T, ch <-chan interface{}, want event.EventType) event.PomodoroEvent {
+func waitForEvent(t *testing.T, ch <-chan any, want event.EventType) event.PomodoroEvent {
 	t.Helper()
 
 	timeout := time.After(waitTimeout)
@@ -115,11 +115,11 @@ func TestPomodoroService_StateChangeDuringTick(t *testing.T) {
 				_, err := s.Pause(context.Background(), id)
 				return err
 			},
-			want: ptr(event.PomodoroStatePaused),
+			want: new(event.PomodoroStatePaused),
 		},
 		"stop": {
 			change: func(s *PomodoroService, id string) error { return s.Stop(context.Background(), id) },
-			want:   ptr(event.PomodoroStateFinished),
+			want:   new(event.PomodoroStateFinished),
 		},
 		"reset": {
 			change: func(s *PomodoroService, _ string) error {
@@ -173,8 +173,4 @@ func TestPomodoroService_StateChangeDuringTick(t *testing.T) {
 			}
 		})
 	}
-}
-
-func ptr[T any](v T) *T {
-	return &v
 }

@@ -10,7 +10,7 @@ import (
 )
 
 // Event screen event.
-type Event interface{}
+type Event any
 
 // EventKeyUp press keyup event.
 type EventKeyUp struct{}
