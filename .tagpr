@@ -1,0 +1,9 @@
+[tagpr]
+	vPrefix = true
+	releaseBranch = main
+	# The version comes from the Git tag, which GoReleaser embeds in the binary.
+	versionFile = -
+	changelog = false
+	# Events created with the default GITHUB_TOKEN do not start other workflows,
+	# so publish the draft by hand to run the release workflow.
+	release = draft

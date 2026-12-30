@@ -63,6 +63,11 @@ Gomodoro is a Pomodoro timer with clean architecture implementing domain-driven 
 - Client generation: Uses Khan/genqlient
 - Run `make gen` after schema changes
 
+## Releases
+
+- [tagpr](https://github.com/Songmu/tagpr) keeps a release pull request open for the unreleased changes on `main`. It proposes a patch version; add the `tagpr:minor` or `tagpr:major` label to that pull request to change it
+- Merging the release pull request creates the tag and a draft GitHub release. Publishing the draft runs `release.yaml`, which uploads the binaries with GoReleaser
+
 ## Key Technologies
 
 - **CLI**: Cobra + Viper

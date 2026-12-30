@@ -7,12 +7,13 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
         - 'reviewdog/action-golangci-lint@v2.10.2'
-    '.github/workflows/draft-release.yaml':
-        - 'release-drafter/release-drafter@v6.4.0'
     '.github/workflows/release.yaml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
         - 'goreleaser/goreleaser-action@v7.3.0'
+    '.github/workflows/tagpr.yaml':
+        - 'actions/checkout@v7.0.1'
+        - 'songmu/tagpr@v1.22.1'
     '.github/workflows/verify-lockfile.yaml':
         - 'actions/checkout@v7.0.1'
 dependencies:
@@ -31,13 +32,13 @@ dependencies:
         commit: 'sha1-a4f02ab5355a589de60d917a659ce617ed19b3de'
         owner_id: 24697112
         repo_id: 209873006
-    'release-drafter/release-drafter@v6.4.0':
-        ref: 'v6.4.0'
-        commit: 'sha1-6a93d829887aa2e0748befe2e808c66c0ec6e4c7'
-        owner_id: 58292376
-        repo_id: 139022359
     'reviewdog/action-golangci-lint@v2.10.2':
         ref: 'v2.10.2'
         commit: 'sha1-284129a3ac23bc5d8ac1522e0b6511df74a8836d'
         owner_id: 48765237
         repo_id: 208542589
+    'songmu/tagpr@v1.22.1':
+        ref: 'v1.22.1'
+        commit: 'sha1-73186501bab29a71f1a712b7b2268ee84ba29ed4'
+        owner_id: 177122
+        repo_id: 524603982
