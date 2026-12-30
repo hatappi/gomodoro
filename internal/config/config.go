@@ -2,13 +2,16 @@
 package config
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/go-playground/validator/v10"
-	homedir "github.com/mitchellh/go-homedir"
-	"github.com/mitchellh/mapstructure"
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 	"go.uber.org/zap/zapcore"
 )
@@ -150,20 +153,35 @@ func GetConfig() (*Config, error) {
 
 	// Expand each file
 
-	if c.LogFile, err = homedir.Expand(c.LogFile); err != nil {
+	if c.LogFile, err = ExpandHome(c.LogFile); err != nil {
 		return nil, err
 	}
 
-	if c.Storage.Dir, err = homedir.Expand(c.Storage.Dir); err != nil {
+	if c.Storage.Dir, err = ExpandHome(c.Storage.Dir); err != nil {
 		return nil, err
 	}
 
 	return c, nil
 }
 
+// ExpandHome replaces a leading "~" in path with the user's home directory.
+func ExpandHome(path string) (string, error) {
+	rest, ok := strings.CutPrefix(path, "~")
+	if !ok || (rest != "" && !os.IsPathSeparator(rest[0])) {
+		return path, nil
+	}
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("failed to find home directory: %w", err)
+	}
+
+	return filepath.Join(home, rest), nil
+}
+
 func tcellColorDecodeHook() mapstructure.DecodeHookFunc {
-	return func(_ reflect.Type, t reflect.Type, data interface{}) (interface{}, error) {
-		if t != reflect.TypeOf(tcell.Color(0)) {
+	return func(_ reflect.Type, t reflect.Type, data any) (any, error) {
+		if t != reflect.TypeFor[tcell.Color]() {
 			return data, nil
 		}
 
@@ -176,8 +194,8 @@ func tcellColorDecodeHook() mapstructure.DecodeHookFunc {
 }
 
 func zapcoreLevelDecodeHook() mapstructure.DecodeHookFunc {
-	return func(_ reflect.Type, t reflect.Type, data interface{}) (interface{}, error) {
-		if t != reflect.TypeOf(zapcore.Level(0)) {
+	return func(_ reflect.Type, t reflect.Type, data any) (any, error) {
+		if t != reflect.TypeFor[zapcore.Level]() {
 			return data, nil
 		}
 
