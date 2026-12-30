@@ -63,6 +63,7 @@ jobs:
           reporter: github-pr-review
           reviewdog_flags: ${{ steps.reviewdog.outputs.args }}
           golangci_lint_version: "${{ steps.golangci-lint.outputs.version }}"
+          go_version_file: go.mod
 
   test:
     name: Test
