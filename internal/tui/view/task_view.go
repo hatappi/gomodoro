@@ -1,4 +1,3 @@
-// Package view provides UI components for the TUI
 package view
 
 import (

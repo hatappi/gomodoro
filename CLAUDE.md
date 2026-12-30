@@ -69,10 +69,9 @@ Gomodoro is a Pomodoro timer with clean architecture implementing domain-driven 
 - **GraphQL**: 99designs/gqlgen (server), Khan/genqlient (client)
 - **HTTP**: go-chi/chi
 - **Logging**: uber.org/zap
-- **Linting**: golangci-lint with 60+ enabled rules
+- **Linting**: golangci-lint v2 (version pinned in the Makefile)
 
 ## Notes
 
-- No test files currently exist - testing infrastructure is set up but tests need to be written
 - Code generation is required after GraphQL schema changes
 - Binary includes git hash for version tracking

@@ -8,7 +8,7 @@ The working time can be automatically recorded in [toggl](https://toggl.com/).
 ## Installation
 
 ```sh
-go get github.com/hatappi/gomodoro
+go install github.com/hatappi/gomodoro@latest
 ```
 
 or  

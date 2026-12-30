@@ -52,7 +52,7 @@ And add a task using the editor.
 			}
 
 			if len(newTasks) == 0 {
-				lines, err := editor.ContentsByLine(initialText)
+				lines, err := editor.ContentsByLine(ctx, initialText)
 				if err != nil {
 					return err
 				}

@@ -1,4 +1,3 @@
-// Package graphql provides a GraphQL client implementation for interacting with the Gomodoro GraphQL API
 package graphql
 
 import (

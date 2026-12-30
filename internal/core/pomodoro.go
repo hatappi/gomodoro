@@ -368,10 +368,8 @@ func (s *PomodoroService) updateAndPublish(
 // publishPomodoroEvent publishes a pomodoro event to the event bus.
 func (s *PomodoroService) publishPomodoroEvent(eventType event.EventType, p *storage.Pomodoro) {
 	e := event.PomodoroEvent{
-		BaseEvent: event.BaseEvent{
-			Type:      eventType,
-			Timestamp: time.Now(),
-		},
+		Type:          eventType,
+		Timestamp:     time.Now(),
 		ID:            p.ID,
 		State:         event.PomodoroState(p.State),
 		RemainingTime: p.RemainingTime,

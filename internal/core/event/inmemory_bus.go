@@ -1,4 +1,3 @@
-// Package event provides event types and event handling mechanisms
 package event
 
 import (
@@ -32,7 +31,7 @@ func (b *InMemoryBus) Publish(event EventInfo) {
 }
 
 // SubscribeChannel returns the channel and an unsubscribe function.
-func (b *InMemoryBus) SubscribeChannel(eventTypes []EventType) (<-chan interface{}, func()) {
+func (b *InMemoryBus) SubscribeChannel(eventTypes []EventType) (<-chan any, func()) {
 	sub := &subscription{
 		eventTypes: slices.Clone(eventTypes),
 		wake:       make(chan struct{}, 1),
@@ -43,7 +42,7 @@ func (b *InMemoryBus) SubscribeChannel(eventTypes []EventType) (<-chan interface
 	b.subscriptions[sub] = struct{}{}
 	b.mu.Unlock()
 
-	ch := make(chan interface{})
+	ch := make(chan any)
 	go sub.deliver(ch)
 
 	unsubscribe := sync.OnceFunc(func() {
@@ -91,7 +90,7 @@ func (s *subscription) drain() []EventInfo {
 }
 
 // deliver is the only sender on ch, so it can close ch safely.
-func (s *subscription) deliver(ch chan<- interface{}) {
+func (s *subscription) deliver(ch chan<- any) {
 	defer close(ch)
 
 	for {

@@ -1,4 +1,3 @@
-// Package conv provides functions for converting between GraphQL and core types.
 package conv
 
 import (

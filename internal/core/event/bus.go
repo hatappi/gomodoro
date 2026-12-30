@@ -19,5 +19,5 @@ type EventBus interface {
 	// SubscribeChannel subscribes to multiple event types.
 	// It returns a channel that receives events in the order they were published, and an unsubscribe function.
 	// The unsubscribe function closes the channel and is safe to call more than once.
-	SubscribeChannel(eventTypes []EventType) (<-chan interface{}, func())
+	SubscribeChannel(eventTypes []EventType) (<-chan any, func())
 }
