@@ -2,7 +2,6 @@ package screen
 
 import (
 	"context"
-	"time"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -42,7 +41,6 @@ type Client interface {
 	Finish()
 
 	StartPollEvent(ctx context.Context)
-	StopPollEvent() error
 
 	GetEventChan() chan Event
 }
@@ -87,6 +85,11 @@ func (c *IClient) StartPollEvent(ctx context.Context) {
 	go func() {
 		for {
 			ev := c.screen.PollEvent()
+			if ev == nil {
+				// The screen has been finalized.
+				return
+			}
+
 			log.FromContext(ctx).V(1).Info("receive event", "event", ev)
 			switch ev := ev.(type) {
 			case *tcell.EventKey:
@@ -108,8 +111,6 @@ func (c *IClient) StartPollEvent(ctx context.Context) {
 			case *tcell.EventResize:
 				c.screen.Sync()
 				c.eventChan <- EventScreenResize{}
-			case *finishPollEvent:
-				return
 			}
 		}
 	}()
@@ -118,15 +119,4 @@ func (c *IClient) StartPollEvent(ctx context.Context) {
 // GetEventChan gets an event connection.
 func (c *IClient) GetEventChan() chan Event {
 	return c.eventChan
-}
-
-type finishPollEvent struct{}
-
-func (fpe *finishPollEvent) When() time.Time {
-	return time.Now()
-}
-
-// StopPollEvent stops polling event of screen.
-func (c *IClient) StopPollEvent() error {
-	return c.screen.PostEvent(&finishPollEvent{})
 }

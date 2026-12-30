@@ -20,6 +20,7 @@ import (
 	"github.com/hatappi/gomodoro/internal/config"
 	"github.com/hatappi/gomodoro/internal/core"
 	"github.com/hatappi/gomodoro/internal/core/event"
+	"github.com/hatappi/gomodoro/internal/domain"
 	"github.com/hatappi/gomodoro/internal/graph"
 	"github.com/hatappi/gomodoro/internal/graph/resolver"
 )
@@ -162,7 +163,7 @@ func (s *Server) handlePomodoroCompletionEvents(ctx context.Context) {
 				continue
 			}
 
-			isWorkTime := pomodoroEvent.Phase == event.PomodoroPhaseWork
+			isWorkTime := pomodoroEvent.Phase == domain.PomodoroPhaseWork
 
 			for _, completeFunc := range s.completeFuncs {
 				if err := completeFunc(ctx, task.Title, isWorkTime, pomodoroEvent.ElapsedTime); err != nil {

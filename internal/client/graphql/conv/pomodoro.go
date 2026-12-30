@@ -6,12 +6,11 @@ import (
 	"time"
 
 	gqlgen "github.com/hatappi/gomodoro/internal/client/graphql/generated"
-	"github.com/hatappi/gomodoro/internal/core"
-	"github.com/hatappi/gomodoro/internal/core/event"
+	"github.com/hatappi/gomodoro/internal/domain"
 )
 
 // ToCorePomodoro converts a GraphQL PomodoroDetails to a core Pomodoro.
-func ToCorePomodoro(pomodoro gqlgen.PomodoroDetails) (*core.Pomodoro, error) {
+func ToCorePomodoro(pomodoro gqlgen.PomodoroDetails) (*domain.Pomodoro, error) {
 	state, err := convertPomodoroStateToEvent(pomodoro.State)
 	if err != nil {
 		return nil, err
@@ -22,7 +21,7 @@ func ToCorePomodoro(pomodoro gqlgen.PomodoroDetails) (*core.Pomodoro, error) {
 		return nil, err
 	}
 
-	return &core.Pomodoro{
+	return &domain.Pomodoro{
 		ID:            pomodoro.Id,
 		State:         state,
 		StartTime:     pomodoro.StartTime,
@@ -34,28 +33,28 @@ func ToCorePomodoro(pomodoro gqlgen.PomodoroDetails) (*core.Pomodoro, error) {
 	}, nil
 }
 
-func convertPomodoroStateToEvent(state gqlgen.PomodoroState) (event.PomodoroState, error) {
+func convertPomodoroStateToEvent(state gqlgen.PomodoroState) (domain.PomodoroState, error) {
 	switch state {
 	case gqlgen.PomodoroStateActive:
-		return event.PomodoroStateActive, nil
+		return domain.PomodoroStateActive, nil
 	case gqlgen.PomodoroStatePaused:
-		return event.PomodoroStatePaused, nil
+		return domain.PomodoroStatePaused, nil
 	case gqlgen.PomodoroStateFinished:
-		return event.PomodoroStateFinished, nil
+		return domain.PomodoroStateFinished, nil
 	default:
-		return event.PomodoroState(""), fmt.Errorf("unknown pomodoro state: %s", state)
+		return domain.PomodoroState(""), fmt.Errorf("unknown pomodoro state: %s", state)
 	}
 }
 
-func convertPomodoroPhaseToEvent(phase gqlgen.PomodoroPhase) (event.PomodoroPhase, error) {
+func convertPomodoroPhaseToEvent(phase gqlgen.PomodoroPhase) (domain.PomodoroPhase, error) {
 	switch phase {
 	case gqlgen.PomodoroPhaseWork:
-		return event.PomodoroPhaseWork, nil
+		return domain.PomodoroPhaseWork, nil
 	case gqlgen.PomodoroPhaseShortBreak:
-		return event.PomodoroPhaseShortBreak, nil
+		return domain.PomodoroPhaseShortBreak, nil
 	case gqlgen.PomodoroPhaseLongBreak:
-		return event.PomodoroPhaseLongBreak, nil
+		return domain.PomodoroPhaseLongBreak, nil
 	default:
-		return event.PomodoroPhase(""), fmt.Errorf("unknown pomodoro phase: %s", phase)
+		return domain.PomodoroPhase(""), fmt.Errorf("unknown pomodoro phase: %s", phase)
 	}
 }

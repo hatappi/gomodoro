@@ -1,12 +1,12 @@
 package conv
 
 import (
-	"github.com/hatappi/gomodoro/internal/core"
+	"github.com/hatappi/gomodoro/internal/domain"
 	"github.com/hatappi/gomodoro/internal/graph/model"
 )
 
-// FromPomodoro converts a core.Pomodoro to a model.Pomodoro.
-func FromPomodoro(pomodoro *core.Pomodoro) (*model.Pomodoro, error) {
+// FromPomodoro converts a domain.Pomodoro to a model.Pomodoro.
+func FromPomodoro(pomodoro *domain.Pomodoro) (*model.Pomodoro, error) {
 	if pomodoro == nil {
 		//nolint:nilnil
 		return nil, nil

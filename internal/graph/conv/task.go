@@ -1,12 +1,12 @@
 package conv
 
 import (
-	"github.com/hatappi/gomodoro/internal/core"
+	"github.com/hatappi/gomodoro/internal/domain"
 	"github.com/hatappi/gomodoro/internal/graph/model"
 )
 
-// FromCoreTask converts a core.Task to a model.Task.
-func FromCoreTask(task *core.Task) *model.Task {
+// FromCoreTask converts a domain.Task to a model.Task.
+func FromCoreTask(task *domain.Task) *model.Task {
 	if task == nil {
 		return nil
 	}

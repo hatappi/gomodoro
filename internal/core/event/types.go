@@ -2,6 +2,8 @@ package event
 
 import (
 	"time"
+
+	"github.com/hatappi/gomodoro/internal/domain"
 )
 
 // EventType represents the type of an event.
@@ -46,41 +48,17 @@ type BaseEvent struct {
 	Timestamp time.Time `json:"timestamp"`
 }
 
-// PomodoroState represents the state of a pomodoro session.
-type PomodoroState string
-
-const (
-	// PomodoroStateActive indicates a running pomodoro.
-	PomodoroStateActive PomodoroState = "active"
-	// PomodoroStatePaused indicates a paused pomodoro.
-	PomodoroStatePaused PomodoroState = "paused"
-	// PomodoroStateFinished indicates a completed pomodoro.
-	PomodoroStateFinished PomodoroState = "finished"
-)
-
-// PomodoroPhase represents the phase of a pomodoro session.
-type PomodoroPhase string
-
-const (
-	// PomodoroPhaseWork represents the work/focus phase of a pomodoro session.
-	PomodoroPhaseWork PomodoroPhase = "work"
-	// PomodoroPhaseShortBreak represents the short break phase between pomodoro sessions.
-	PomodoroPhaseShortBreak PomodoroPhase = "short_break"
-	// PomodoroPhaseLongBreak represents the long break phase after completing multiple pomodoro sessions.
-	PomodoroPhaseLongBreak PomodoroPhase = "long_break"
-)
-
 // PomodoroEvent represents events related to pomodoro sessions.
 type PomodoroEvent struct {
 	BaseEvent
-	ID            string        `json:"id"`
-	State         PomodoroState `json:"state"`
-	RemainingTime time.Duration `json:"remaining_time"`
-	ElapsedTime   time.Duration `json:"elapsed_time"`
-	TaskID        string        `json:"task_id,omitempty"`
-	Phase         PomodoroPhase `json:"phase"`
-	PhaseCount    int           `json:"phase_count"`
-	PhaseDuration time.Duration `json:"phase_duration"`
+	ID            string               `json:"id"`
+	State         domain.PomodoroState `json:"state"`
+	RemainingTime time.Duration        `json:"remaining_time"`
+	ElapsedTime   time.Duration        `json:"elapsed_time"`
+	TaskID        string               `json:"task_id,omitempty"`
+	Phase         domain.PomodoroPhase `json:"phase"`
+	PhaseCount    int                  `json:"phase_count"`
+	PhaseDuration time.Duration        `json:"phase_duration"`
 }
 
 // GetEventType returns the event type.

@@ -8,7 +8,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"github.com/hatappi/gomodoro/internal/config"
-	"github.com/hatappi/gomodoro/internal/core/event"
+	"github.com/hatappi/gomodoro/internal/domain"
 	"github.com/hatappi/gomodoro/internal/tui/screen"
 	"github.com/hatappi/gomodoro/internal/tui/view"
 )
@@ -48,7 +48,7 @@ func TestDrawTimer(t *testing.T) {
 
 			cfg := config.DefaultConfig()
 			v := view.NewTimerView(cfg, screen.NewClient(s))
-			if err := v.DrawTimer(context.Background(), 1499, "task", event.PomodoroPhaseWork, false); err != nil {
+			if err := v.DrawTimer(context.Background(), 1499, "task", domain.PomodoroPhaseWork, false); err != nil {
 				t.Fatal(err)
 			}
 

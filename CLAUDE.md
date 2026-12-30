@@ -29,7 +29,8 @@ Gomodoro is a Pomodoro timer with clean architecture implementing domain-driven 
 
 ### Core Structure
 - `/cmd/` - CLI commands using Cobra framework
-- `/internal/core/` - Business logic (entities: Pomodoro, Task; services: PomodoroService, TaskService)
+- `/internal/domain/` - Types shared by all layers (Pomodoro, Task)
+- `/internal/core/` - Business logic (PomodoroService, TaskService) and the event bus
 - `/internal/storage/` - Data persistence interfaces and file-based implementations
 - `/internal/api/` - GraphQL API server
 - `/internal/tui/` - Terminal UI using tcell

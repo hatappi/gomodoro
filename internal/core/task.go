@@ -8,15 +8,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/hatappi/gomodoro/internal/core/event"
+	"github.com/hatappi/gomodoro/internal/domain"
 	"github.com/hatappi/gomodoro/internal/storage"
 )
-
-// Task represents a task with its current state.
-type Task struct {
-	ID        string    `json:"id"`
-	Title     string    `json:"title"`
-	CreatedAt time.Time `json:"created_at"`
-}
 
 // TaskService provides operations for managing tasks.
 type TaskService struct {
@@ -33,12 +27,12 @@ func NewTaskService(storage storage.TaskStorage, eventBus event.EventBus) *TaskS
 }
 
 // CreateTask creates a new task.
-func (s *TaskService) CreateTask(_ context.Context, title string) (*Task, error) {
+func (s *TaskService) CreateTask(_ context.Context, title string) (*domain.Task, error) {
 	if title == "" {
 		return nil, fmt.Errorf("task title cannot be empty")
 	}
 
-	task := &storage.Task{
+	task := &domain.Task{
 		ID:        uuid.New().String(),
 		Title:     title,
 		CreatedAt: time.Now(),
@@ -50,36 +44,31 @@ func (s *TaskService) CreateTask(_ context.Context, title string) (*Task, error)
 
 	s.publishTaskEvent(event.TaskCreated, task)
 
-	return s.storageTaskToCore(task), nil
+	return task, nil
 }
 
 // GetAllTasks retrieves all tasks.
-func (s *TaskService) GetAllTasks() ([]*Task, error) {
+func (s *TaskService) GetAllTasks() ([]*domain.Task, error) {
 	tasks, err := s.storage.GetTasks()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tasks: %w", err)
 	}
 
-	result := make([]*Task, len(tasks))
-	for i, task := range tasks {
-		result[i] = s.storageTaskToCore(task)
-	}
-
-	return result, nil
+	return tasks, nil
 }
 
 // GetTaskByID retrieves a task by its ID.
-func (s *TaskService) GetTaskByID(id string) (*Task, error) {
+func (s *TaskService) GetTaskByID(id string) (*domain.Task, error) {
 	task, err := s.storage.GetTaskByID(id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get task: %w", err)
 	}
 
-	return s.storageTaskToCore(task), nil
+	return task, nil
 }
 
 // UpdateTask updates an existing task with the provided information.
-func (s *TaskService) UpdateTask(_ context.Context, id string, title string) (*Task, error) {
+func (s *TaskService) UpdateTask(_ context.Context, id string, title string) (*domain.Task, error) {
 	task, err := s.storage.GetTaskByID(id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get task: %w", err)
@@ -95,7 +84,7 @@ func (s *TaskService) UpdateTask(_ context.Context, id string, title string) (*T
 
 	s.publishTaskEvent(event.TaskUpdated, task)
 
-	return s.storageTaskToCore(task), nil
+	return task, nil
 }
 
 // DeleteTask removes a task from storage by its ID.
@@ -114,7 +103,7 @@ func (s *TaskService) DeleteTask(_ context.Context, id string) error {
 	return nil
 }
 
-func (s *TaskService) publishTaskEvent(eventType event.EventType, t *storage.Task) {
+func (s *TaskService) publishTaskEvent(eventType event.EventType, t *domain.Task) {
 	e := event.TaskEvent{
 		Type:      eventType,
 		Timestamp: time.Now(),
@@ -123,16 +112,4 @@ func (s *TaskService) publishTaskEvent(eventType event.EventType, t *storage.Tas
 	}
 
 	s.eventBus.Publish(e)
-}
-
-func (s *TaskService) storageTaskToCore(t *storage.Task) *Task {
-	if t == nil {
-		return nil
-	}
-
-	return &Task{
-		ID:        t.ID,
-		Title:     t.Title,
-		CreatedAt: t.CreatedAt,
-	}
 }
